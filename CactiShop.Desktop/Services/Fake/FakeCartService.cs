@@ -1,28 +1,33 @@
-﻿using CactiShop.Desktop.Services.Interfaces;
+using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Services.Fake;
 
-public class FakeCartService : ICartService
+public sealed class FakeCartService : ICartService
 {
-    private Dictionary<int, int> _cartItems = new();
+    private readonly Dictionary<int, int> _items = [];
+    private readonly object _sync = new();
 
     public async Task<int> GetProductQuantity(int productId, CancellationToken ct = default)
     {
-        await Task.Delay(400, ct);
-        _cartItems.TryGetValue(productId, out int quantity);
-        return quantity;
+        ValidateProductId(productId);
+        await Task.Delay(80, ct).ConfigureAwait(false);
+        lock (_sync) return _items.GetValueOrDefault(productId);
     }
 
     public async Task SetProductQuantity(int productId, int quantity, CancellationToken ct = default)
     {
-        await Task.Delay(400, ct);
-        if (quantity <= 0)
+        ValidateProductId(productId);
+        if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+        await Task.Delay(80, ct).ConfigureAwait(false);
+        lock (_sync)
         {
-            _cartItems.Remove(productId);
+            if (quantity == 0) _items.Remove(productId);
+            else _items[productId] = quantity;
         }
-        else
-        {
-            _cartItems[productId] = quantity;
-        }
+    }
+
+    private static void ValidateProductId(int productId)
+    {
+        if (productId <= 0) throw new ArgumentOutOfRangeException(nameof(productId));
     }
 }
