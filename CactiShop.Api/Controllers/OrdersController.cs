@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using CactiShop.Api.Data;
 using CactiShop.Api.Data.Models;
 using CactiShop.Contracts.Orders;
@@ -11,87 +11,92 @@ namespace CactiShop.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
-public class OrdersController : ControllerBase
+public class OrdersController(AppDbContext context) : ControllerBase
 {
-    private readonly AppDbContext _context;
-    public OrdersController(AppDbContext context)
-    {
-        _context = context;
-    }
-
     [HttpGet]
-    public async Task<IActionResult> GetUserOrders([FromBody] bool? byDesc)
+    public async Task<ActionResult<IReadOnlyList<OrderDto>>> GetUserOrders(
+        [FromQuery] bool? descending, CancellationToken ct)
     {
-        int userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var ordersQuery = _context.Orders.Include(o => o.OrderProducts).Where(p => p.Id == userId);
-        if (byDesc == null) return Ok(ordersQuery.Select(ToDto));
-        ordersQuery = byDesc == true ? ordersQuery.OrderByDescending(o => o.Date) : ordersQuery.OrderBy(o => o.Date);
-        return Ok(ordersQuery.Select(ToDto));
+        var userId = GetUserId();
+        var orders = await context.Orders
+            .AsNoTracking()
+            .Where(order => order.UserId == userId)
+            .Include(order => order.Status)
+            .Include(order => order.OrderPoint)
+            .Include(order => order.OrderProducts).ThenInclude(product => product.Product)
+            .ToListAsync(ct);
+
+        orders = descending == true
+            ? orders.OrderByDescending(order => order.Date).ToList()
+            : orders.OrderBy(order => order.Date).ToList();
+        return Ok(orders.Select(ToDto).ToList());
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateOrder(CreateOrderDto dto)
+    public async Task<IActionResult> CreateOrder(CreateOrderDto dto, CancellationToken ct)
     {
-        if (dto.OrderProducts is null || !dto.OrderProducts.Any())
-            return BadRequest("Заказ не может быть пустым");
+        var products = dto.OrderProducts?.ToList();
+        if (products is null || products.Count == 0)
+            return BadRequest(new { message = "Заказ не может быть пустым" });
+        if (products.Any(product => product.ProductId <= 0 || product.ProductQuantity <= 0))
+            return BadRequest(new { message = "Товар и количество должны быть положительными" });
 
-        if (dto.OrderProducts.Any(p => p.ProductQuantity <= 0))
-            return BadRequest("Количество должно быть больше нуля");
-
-        var items = dto.OrderProducts
-            .GroupBy(p => p.ProductId)
-            .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.ProductQuantity) })
+        var items = products.GroupBy(product => product.ProductId)
+            .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => item.ProductQuantity) })
             .ToList();
+        var prices = await context.Products
+            .Where(product => items.Select(item => item.ProductId).Contains(product.Id))
+            .ToDictionaryAsync(product => product.Id, product => product.Price, ct);
+        if (prices.Count != items.Count)
+            return BadRequest(new { message = "Один или несколько товаров не найдены" });
 
-        var productIds = dto.OrderProducts.Select(i => i.ProductId).ToList();
-
-        var prices = await _context.Products
-            .Where(p => productIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => p.Price);
+        if (dto.OrderPointId is int pointId &&
+            !await context.OrderPoints.AnyAsync(point => point.Id == pointId, ct))
+            return BadRequest(new { message = "Пункт выдачи не найден" });
 
         var order = new Order
         {
             OrderPointId = dto.OrderPointId,
             DeliveryAddress = dto.DeliveryAddress,
-            UserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+            UserId = GetUserId(),
             StatusId = 1,
             Date = DateOnly.FromDateTime(DateTime.UtcNow),
-            OrderProducts = items.Select(op => new OrderProduct
+            OrderProducts = items.Select(item => new OrderProduct
             {
-                ProductId = op.ProductId,
-                ProductQuantity = op.Quantity,
-                ProductPrice = prices[op.ProductId]
+                ProductId = item.ProductId,
+                ProductQuantity = item.Quantity,
+                ProductPrice = prices[item.ProductId]
             }).ToList()
         };
-        _context.Orders.Add(order);
-        await _context.SaveChangesAsync();
 
+        context.Orders.Add(order);
+        await context.SaveChangesAsync(ct);
         return Ok(order.Id);
     }
+
     [HttpPatch("{id:int}")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> ChangeOrderStatus(int id)
+    public async Task<IActionResult> ChangeOrderStatus(int id, CancellationToken ct)
     {
-        var order = await _context.Orders.FindAsync(id);
-        if (order == null) { return NotFound(); }
+        var order = await context.Orders.FindAsync([id], ct);
+        if (order is null) return NotFound();
 
-        int sId = order.StatusId;
-
-        order.StatusId = sId == 1 ? 2 : sId == 2 ? 1 : 1;
-
-        await _context.SaveChangesAsync();
-        return Ok();
+        order.StatusId = order.StatusId == 1 ? 2 : 1;
+        await context.SaveChangesAsync(ct);
+        return NoContent();
     }
 
-    private OrderDto ToDto(Order o) =>
-        new OrderDto(
-            o.Id,
-            o.Status.Name,
-            o.OrderPoint?.Address,
-            o.DeliveryAddress,
-            o.Date,
-            o.TotalPrice,
-            o.OrderProducts.Select(op =>
-            new OrderProductsDto(op.Product.Name, op.ProductPrice, op.ProductQuantity))
-            );
+    private int GetUserId()
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(claim, out var userId))
+            throw new UnauthorizedAccessException("В токене отсутствует идентификатор пользователя.");
+        return userId;
+    }
+
+    private static OrderDto ToDto(Order order) => new(
+        order.Id, order.Status.Name, order.OrderPoint?.Address, order.DeliveryAddress, order.Date,
+        order.TotalPrice,
+        order.OrderProducts.Select(product =>
+            new OrderProductsDto(product.Product.Name, product.ProductPrice, product.ProductQuantity)));
 }
