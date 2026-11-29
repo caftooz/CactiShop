@@ -1,4 +1,4 @@
-﻿using CactiShop.Contracts;
+using CactiShop.Contracts;
 using CactiShop.Contracts.OrderPoints;
 using CactiShop.Contracts.Orders;
 using CactiShop.Desktop.Models;
@@ -6,17 +6,24 @@ using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Services.Api;
 
-internal class OrderService(ApiClient _apiClient) : IOrderService
+public sealed class OrderService(ApiClient apiClient) : IOrderService
 {
-    public async Task<IReadOnlyList<Order>> GetUserOrdersAsync(bool? byDescending, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Order>> GetUserOrdersAsync(bool? byDescending = null, CancellationToken ct = default)
     {
-        var dtos = await _apiClient.GetAsync<List<OrderDto>>(ApiRoutes.Orders.OrdersUser, ct);
-        return dtos.Select(d => new Order(d.Id, d.Status, d.OrderPoint, d.DeliveryAddress, d.Date, d.TotalPrice, d.OrderProducts.Select(op => new OrderProduct(op.ProductName, op.ProductPrice, op.ProductQuantity)))).ToList();
+        var suffix = byDescending.HasValue ? $"?descending={byDescending.Value.ToString().ToLowerInvariant()}" : string.Empty;
+        var dtos = await apiClient.GetAsync<List<OrderDto>>(ApiRoutes.Orders.OrdersUser + suffix, ct);
+        return dtos.Select(Map).ToList();
     }
+
     public async Task<IReadOnlyList<OrderPointDto>> GetOrderPointsAsync(CancellationToken ct = default) =>
-        await _apiClient.GetAsync<List<OrderPointDto>>(ApiRoutes.Orders.GetOrderPoints, ct);
-    public async Task<object> ChangeOrderStatusAsync(int orderdId, CancellationToken ct = default) =>
-        await _apiClient.PatchAsync<object>(ApiRoutes.Orders.OrderById(orderdId), ct);
-    public async Task<int> CreateOrderAsync(CreateOrderDto dto, CancellationToken ct = default) =>
-        await _apiClient.PostAsync<int>(ApiRoutes.Orders.CreateOrder, ct);
+        await apiClient.GetAsync<List<OrderPointDto>>(ApiRoutes.Orders.GetOrderPoints, ct);
+
+    public Task ChangeOrderStatusAsync(int orderId, CancellationToken ct = default) =>
+        apiClient.SendAsync(HttpMethod.Patch, ApiRoutes.Orders.OrderById(orderId), ct: ct);
+
+    public Task<int> CreateOrderAsync(CreateOrderDto dto, CancellationToken ct = default) =>
+        apiClient.PostAsync<int>(ApiRoutes.Orders.CreateOrder, dto, ct);
+
+    private static Order Map(OrderDto dto) => new(dto.Id, dto.Status, dto.OrderPoint, dto.DeliveryAddress,
+        dto.Date, dto.TotalPrice, dto.OrderProducts.Select(p => new OrderProduct(p.ProductName, p.ProductPrice, p.ProductQuantity)));
 }
