@@ -1,6 +1,4 @@
-﻿using System.IO;
 using System.Net;
-using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -8,97 +6,104 @@ using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Services.Api;
 
-public class ApiClient(HttpClient _client, ISessionService _sessionService)
+/// <summary>Centralized, cancellation-aware HTTP transport. Authentication state is never mutated by an arbitrary API response.</summary>
+public sealed class ApiClient(HttpClient client, ISessionService session)
 {
     public Task<T> GetAsync<T>(string url, CancellationToken ct = default) =>
         SendAsync<T>(new HttpRequestMessage(HttpMethod.Get, url), ct);
 
     public Task<T> PostAsync<T>(string url, object? body, CancellationToken ct = default) =>
-        SendAsync<T>(WithBody(HttpMethod.Post, url, body), ct);
+        SendAsync<T>(CreateRequest(HttpMethod.Post, url, body), ct);
 
     public Task<T> PutAsync<T>(string url, object? body, CancellationToken ct = default) =>
-        SendAsync<T>(WithBody(HttpMethod.Put, url, body), ct);
+        SendAsync<T>(CreateRequest(HttpMethod.Put, url, body), ct);
 
-    public Task<T> PatchAsync<T>(string url, object? body, CancellationToken ct = default) =>
-        SendAsync<T>(WithBody(HttpMethod.Patch, url, body), ct);
+    public Task<T> PatchAsync<T>(string url, object? body = null, CancellationToken ct = default) =>
+        SendAsync<T>(CreateRequest(HttpMethod.Patch, url, body), ct);
 
+    public async Task SendAsync(HttpMethod method, string url, object? body = null, CancellationToken ct = default)
+    {
+        using var response = await SendRawAsync(CreateRequest(method, url, body), ct).ConfigureAwait(false);
+    }
 
     public async Task<T> UploadFileAsync<T>(string url, string filePath, string fieldName = "file", CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);
-        var file = new StreamContent(stream);
-        file.Headers.ContentType = new MediaTypeHeaderValue(ContentTypeOf(filePath));
-
+        using var file = new StreamContent(stream);
+        file.Headers.ContentType = new MediaTypeHeaderValue(Path.GetExtension(filePath).ToLowerInvariant() switch
+        {
+            ".png" => "image/png", ".webp" => "image/webp", ".jpg" or ".jpeg" => "image/jpeg",
+            _ => "application/octet-stream"
+        });
         using var form = new MultipartFormDataContent();
         form.Add(file, fieldName, Path.GetFileName(filePath));
-
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = form };
-        return await SendAsync<T>(request, ct);
+        return await SendAsync<T>(request, ct).ConfigureAwait(false);
     }
 
-    private static string ContentTypeOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
-    {
-        ".png" => "image/png",
-        ".webp" => "image/webp",
-        ".jpg" or ".jpeg" => "image/jpeg",
-        _ => "application/octet-stream"
-    };
-
-    public async Task SendAsync(HttpMethod method, string url, object? body = null, CancellationToken ct = default)
-    {
-        using var response = await SendRawAsync(WithBody(method, url, body), ct);
-    }
     private async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken ct)
     {
-        using var response = await SendRawAsync(request, ct);
-        var result = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
-        return result ?? throw new ApiException((int)response.StatusCode, "Сервер вернул пустой ответ.");
+        using var response = await SendRawAsync(request, ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NoContent)
+            throw new ApiException((int)response.StatusCode, "Сервер вернул пустой ответ.");
+
+        var value = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct).ConfigureAwait(false);
+        return value is not null ? value : throw new ApiException((int)response.StatusCode, "Сервер вернул пустой ответ.");
     }
 
     private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken ct)
     {
-        if (_sessionService.Token is { } token)
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using (request)
+        {
+            if (!string.IsNullOrWhiteSpace(session.Token))
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
 
-        var response = await _client.SendAsync(request, ct);
-        if (response.IsSuccessStatusCode)
-            return response;
+            HttpResponseMessage response;
+            try
+            {
+                response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new ApiException(408, "Сервер не ответил вовремя.");
+            }
 
-        var message = await ReadErrorMessageAsync(response, ct);
+            if (response.IsSuccessStatusCode) return response;
 
-        if (response.StatusCode == HttpStatusCode.Unauthorized)
-            _sessionService.SignOut();
-
-        var status = (int)response.StatusCode;
-        response.Dispose();
-        throw new ApiException(status, message);
+            var status = (int)response.StatusCode;
+            var message = await ReadErrorMessageAsync(response, ct).ConfigureAwait(false);
+            response.Dispose();
+            throw new ApiException(status, message);
+        }
     }
 
-    private static HttpRequestMessage WithBody(HttpMethod method, string url, object? body)
+    private static HttpRequestMessage CreateRequest(HttpMethod method, string url, object? body)
     {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-            request.Content = JsonContent.Create(body);
+        if (body is not null) request.Content = JsonContent.Create(body);
         return request;
     }
 
     private static async Task<string> ReadErrorMessageAsync(HttpResponseMessage response, CancellationToken ct)
     {
+        var content = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         try
         {
-            var text = await response.Content.ReadAsStringAsync(ct);
-            using var json = JsonDocument.Parse(text);
-            if (json.RootElement.TryGetProperty("message", out var m) && m.GetString() is { Length: > 0 } msg)
-                return msg;
+            using var json = JsonDocument.Parse(content);
+            if (json.RootElement.ValueKind == JsonValueKind.Object)
+                foreach (var key in new[] { "message", "title", "detail" })
+                    if (json.RootElement.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.String &&
+                        !string.IsNullOrWhiteSpace(item.GetString()))
+                        return item.GetString()!;
         }
         catch (JsonException) { }
 
         return response.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => "Нужно войти в аккаунт.",
-            HttpStatusCode.Forbidden => "Недостаточно прав.",
-            HttpStatusCode.NotFound => "Не найдено.",
-            _ => $"Ошибка сервера ({(int)response.StatusCode})."
+            HttpStatusCode.Unauthorized => "Сервер отклонил авторизацию. Проверьте токен и права доступа.",
+            HttpStatusCode.Forbidden => "Недостаточно прав для выполнения операции.",
+            HttpStatusCode.NotFound => "Запрашиваемый ресурс не найден.",
+            _ => string.IsNullOrWhiteSpace(content) ? $"Ошибка сервера ({(int)response.StatusCode})." : content
         };
     }
 }
