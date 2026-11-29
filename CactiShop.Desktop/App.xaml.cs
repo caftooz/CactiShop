@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using CactiShop.Desktop.Factories;
 using CactiShop.Desktop.Services;
@@ -23,32 +23,29 @@ public partial class App : Application
             .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureServices((context, services) => ConfigureServices(context.Configuration, services))
             .Build();
-
         DispatcherUnhandledException += OnUnhandledException;
     }
 
     private static void ConfigureServices(IConfiguration config, IServiceCollection services)
     {
-        // Global services
         services.AddSingleton<ISessionService, SessionService>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IDialogService, DialogService>();
 
-        // Options
         var apiOptions = config.GetSection(ApiOptions.SectionName).Get<ApiOptions>()
-                 ?? throw new InvalidOperationException("Нет секции Api в appsettings.json");
-
+            ?? throw new InvalidOperationException("Нет секции Api в appsettings.json");
         services.AddOptions<ApiOptions>()
             .Bind(config.GetSection(ApiOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // API services
         if (apiOptions.UseFake)
         {
             services.AddSingleton<ICatalogService, FakeCatalogService>();
             services.AddSingleton<IAuthService, FakeAuthService>();
             services.AddSingleton<ICartService, FakeCartService>();
+            services.AddSingleton<IOrderService, FakeOrderService>();
+            services.AddSingleton<IAdminService, FakeAdminService>();
         }
         else
         {
@@ -59,12 +56,11 @@ public partial class App : Application
             });
             services.AddTransient<ICatalogService, CatalogService>();
             services.AddTransient<IAuthService, AuthService>();
-            // TODO: Реализовать CartService
-            // services.AddTransient<ICartService, CartService>();
+            services.AddTransient<ICartService, CartService>();
             services.AddTransient<IOrderService, OrderService>();
+            services.AddTransient<IAdminService, AdminService>();
         }
 
-        // ImageService
         services.AddHttpClient(ImageService.HttpClientName, http =>
         {
             http.BaseAddress = apiOptions.UseFake
@@ -74,29 +70,29 @@ public partial class App : Application
         });
         services.AddSingleton<IImageService, ImageService>();
 
-        // ViewModels
         services.AddSingleton<MainViewModel>();
-
         services.AddTransient<CatalogViewModel>();
         services.AddTransient<ProductDetailsViewModel>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<RegisterViewModel>();
-
-        // Factories
         services.AddSingleton<ProductSummaryViewModelFactory>();
-
-        // Windows
         services.AddSingleton<MainWindow>();
     }
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        await _host.StartAsync();
-
-        _host.Services.GetRequiredService<MainWindow>().Show();
-
-        await _host.Services.GetRequiredService<INavigationService>().NavigateToAsync<CatalogViewModel>();
+        try
+        {
+            await _host.StartAsync();
+            _host.Services.GetRequiredService<MainWindow>().Show();
+            await _host.Services.GetRequiredService<INavigationService>().NavigateToAsync<CatalogViewModel>();
+        }
+        catch (Exception ex)
+        {
+            _host.Services.GetRequiredService<IDialogService>().ShowError($"Не удалось запустить приложение: {ex.Message}");
+            Shutdown(-1);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
