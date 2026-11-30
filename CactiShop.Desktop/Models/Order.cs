@@ -1,6 +1,6 @@
 ﻿namespace CactiShop.Desktop.Models;
 
-internal record Order
+public record Order
 (
     int Id,
     string Status,

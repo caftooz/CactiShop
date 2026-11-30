@@ -1,3 +1,4 @@
+﻿using System.Net.Http;
 using CactiShop.Contracts;
 using CactiShop.Contracts.Catalog;
 using CactiShop.Contracts.OrderPoints;
@@ -21,6 +22,12 @@ public sealed class AdminService(ApiClient apiClient) : IAdminService
 
     public async Task<IReadOnlyList<OrderStatusDto>> GetOrderStatusesAsync(CancellationToken ct = default) =>
         await apiClient.GetAsync<List<OrderStatusDto>>(ApiRoutes.Admin.AllOrderStatuses, ct);
+
+    public async Task<object> CreateProductAsync(CreateProductDto dto, CancellationToken ct = default)
+    {
+        await apiClient.SendAsync(HttpMethod.Post, ApiRoutes.Admin.AddProduct, dto, ct);
+        return Success();
+    }
 
     public async Task<object> UpdateProductAsync(UpdateProductDto dto, CancellationToken ct = default)
     {
@@ -48,8 +55,8 @@ public sealed class AdminService(ApiClient apiClient) : IAdminService
 
     public async Task<object> UpdateOrderAsync(Order order, CancellationToken ct = default)
     {
-        var dto = new OrderDto(order.Id, order.Status, order.OrderPoint, order.DeliveryAddress, order.Date,
-            order.TotalPrice, order.OrderProducts.Select(p => new OrderProductsDto(p.ProductName, p.ProductPrice, p.ProductQuantity)));
+        var dto = new OrderDto(order.Id, order.Status, order.OrderPoint, order.DeliveryAddress,
+            order.Date, order.TotalPrice, order.OrderProducts.Select(p => new OrderProductsDto(p.ProductName, p.ProductPrice, p.ProductQuantity)));
         await apiClient.SendAsync(HttpMethod.Put, ApiRoutes.Admin.UpdateOrder, dto, ct);
         return Success();
     }

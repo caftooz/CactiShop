@@ -4,12 +4,13 @@ using System.Net.Http;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CactiShop.Contracts;
+using CactiShop.Contracts.Catalog;
 using CactiShop.Desktop.Services.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace CactiShop.Desktop.Services.Api;
 
-public class ImageService(IHttpClientFactory _httpFactory, ILogger<ImageService> _logger, ApiClient apiClient) : IImageService
+public class ImageService(IHttpClientFactory _httpFactory, ILogger<ImageService> _logger, ApiClient apiClient, ApiOptions options) : IImageService
 {
     public const string HttpClientName = "images";
     private const int DecodeWidth = 480;
@@ -27,16 +28,25 @@ public class ImageService(IHttpClientFactory _httpFactory, ILogger<ImageService>
 
     public async Task<string> UploadImageAsync(string filename)
     {
-        using (var client = _httpFactory.CreateClient())
-        using (var content = new MultipartFormDataContent())
-        using (var fileStream = File.OpenRead(filename))
+        if (string.IsNullOrWhiteSpace(filename) || !File.Exists(filename))
+            throw new FileNotFoundException("Файл изображения не найден.", filename);
+        if (options.UseFake)
         {
-            var streamContent = new StreamContent(fileStream);
-            content.Add(streamContent, "file", Path.GetFileName(filename));
-
-            return await apiClient.PostAsync<string>(ApiRoutes.Admin.UploadImage, content);
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CactiShop", "Images");
+            Directory.CreateDirectory(directory);
+            var destinationPath = Path.Combine(directory, Guid.NewGuid().ToString("N") + Path.GetExtension(filename).ToLowerInvariant());
+            await using var source = File.OpenRead(filename);
+            await using var destination = File.Create(destinationPath);
+            await source.CopyToAsync(destination);
+            return new Uri(destinationPath).AbsoluteUri;
         }
+
+        var response = await apiClient.UploadFileAsync<UploadImageResponseDto>(ApiRoutes.Admin.UploadImage, filename, "image");
+        if (string.IsNullOrWhiteSpace(response.FileName))
+            throw new InvalidDataException("Сервер не вернул имя загруженного изображения.");
+        return response.FileName;
     }
+
 
     private async Task<ImageSource> LoadAsync(string url)
     {

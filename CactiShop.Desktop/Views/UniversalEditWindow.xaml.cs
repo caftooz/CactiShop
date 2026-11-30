@@ -2,127 +2,107 @@
 using System.Windows.Controls;
 using System.Windows.Data;
 using CactiShop.Desktop.Enums;
-using CactiShop.Desktop.Services;
 using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Views;
-/// <summary>
-/// Универсальное окно для редактирования объекта
-/// </summary>
+
 public partial class UniversalEditWindow : Window
 {
-    private object _targetObject;
-    internal UniversalEditWindow(object targetObject, IEditConfig config, IImageService imageService)
+    private readonly object _targetObject;
+    private readonly IEditConfig _config;
+    private readonly IImageService _imageService;
+
+    internal UniversalEditWindow(object targetObject, IEditConfig config, IImageService imageService, bool isNew = false)
     {
         InitializeComponent();
-        _targetObject = targetObject;
-
-        DeleteButton.Click += (s, e) =>
+        Owner = Application.Current.MainWindow;
+        _targetObject = targetObject ?? throw new ArgumentNullException(nameof(targetObject));
+        _config = config ?? throw new ArgumentNullException(nameof(config));
+        _imageService = imageService ?? throw new ArgumentNullException(nameof(imageService));
+        Title = isNew ? "Добавление записи" : $"Редактирование: {targetObject.GetType().Name}";
+        if (isNew) DeleteButton.Visibility = Visibility.Collapsed;
+        BuildFields();
+        CancelButton.Click += (_, _) => Close();
+        SaveButton.Click += async (_, _) => await ExecuteAsync(_config.ExecuteChangeAsync);
+        DeleteButton.Click += async (_, _) =>
         {
-            config.ExecuteChange(s);
-            Close();
+            if (MessageBox.Show("Удалить выбранную запись?", "Подтверждение", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                await ExecuteAsync(_config.ExecuteDeleteAsync);
         };
-        SaveButton.Click += (s, e) =>
-        {
-            config.ExecuteDelete(s);
-            Close();
-        };
-        foreach (FieldConfig fieldConfig in config.FieldConfigs)
-        {
-            TextBlock label = new TextBlock { Text = fieldConfig.Label };
-            FieldsContainer.Children.Add(label);
+    }
 
-            FrameworkElement inputControl;
-
-            switch (fieldConfig.EditType)
+    private void BuildFields()
+    {
+        var hasEditableField = false;
+        foreach (var field in _config.FieldConfigs)
+        {
+            FieldsContainer.Children.Add(new TextBlock { Text = field.Label, Margin = new Thickness(0, 8, 0, 2), FontWeight = FontWeights.SemiBold });
+            FrameworkElement editor;
+            switch (field.EditType)
             {
                 case EditType.ReadOnly:
-                    inputControl = new TextBlock();
-                    inputControl.SetBinding(
-                        TextBlock.TextProperty,
-                        new Binding(fieldConfig.PropertyName)
-                        {
-                            Source = _targetObject
-                        });
+                    editor = new TextBlock { Margin = new Thickness(0, 0, 0, 6) };
+                    editor.SetBinding(TextBlock.TextProperty, new Binding(field.PropertyName) { Source = _targetObject });
                     break;
                 case EditType.Number:
                 case EditType.Text:
-                    inputControl = new TextBox();
-                    inputControl.SetBinding(
-                        TextBox.TextProperty,
-                        new Binding(fieldConfig.PropertyName)
-                        {
-                            Source = _targetObject,
-                            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
-                        });
+                    hasEditableField = true;
+                    editor = new TextBox { Margin = new Thickness(0, 0, 0, 6), MinWidth = 250 };
+                    editor.SetBinding(TextBox.TextProperty, new Binding(field.PropertyName)
+                    { Source = _targetObject, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged, ValidatesOnExceptions = true });
                     break;
                 case EditType.Date:
-                    inputControl = new DatePicker();
-                    inputControl.SetBinding(
-                        DatePicker.SelectedDateProperty,
-                        new Binding(fieldConfig.PropertyName)
-                        {
-                            Source = _targetObject,
-                            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
-                        });
+                    hasEditableField = true;
+                    editor = new DatePicker { Margin = new Thickness(0, 0, 0, 6) };
+                    editor.SetBinding(DatePicker.SelectedDateProperty, new Binding(field.PropertyName) { Source = _targetObject, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
                     break;
                 case EditType.CheckBox:
-                    inputControl = new CheckBox { Content = "Да / Нет" };
-                    inputControl.SetBinding(CheckBox.IsCheckedProperty, new Binding(fieldConfig.PropertyName) { Source = _targetObject });
+                    hasEditableField = true;
+                    editor = new CheckBox { Content = "Да / Нет", Margin = new Thickness(0, 0, 0, 6) };
+                    editor.SetBinding(CheckBox.IsCheckedProperty, new Binding(field.PropertyName) { Source = _targetObject, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
                     break;
                 case EditType.Array:
-                    ComboBox comboBox = new ComboBox()
-                    {
-                        ItemsSource = fieldConfig.ItemsSource,
-                        DisplayMemberPath = fieldConfig.MemberPath,
-                        SelectedValuePath = fieldConfig.MemberPath
-                    };
-
-                    comboBox.SetBinding(
-                        ComboBox.SelectedValueProperty,
-                        new Binding(fieldConfig.PropertyName)
-                        {
-                            Source = _targetObject,
-                            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
-                        });
-
-                    inputControl = comboBox;
+                    hasEditableField = true;
+                    var combo = new ComboBox { ItemsSource = field.ItemsSource, DisplayMemberPath = field.MemberPath, SelectedValuePath = field.MemberPath, Margin = new Thickness(0, 0, 0, 6) };
+                    combo.SetBinding(ComboBox.SelectedValueProperty, new Binding(field.PropertyName) { Source = _targetObject, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+                    editor = combo;
                     break;
                 case EditType.Image:
-                    StackPanel imageGroup = new StackPanel();
-
-                    Image img = new Image { Height = 100, HorizontalAlignment = HorizontalAlignment.Left };
-                    img.SetBinding(Image.SourceProperty, new Binding(fieldConfig.PropertyName)
+                    hasEditableField = true;
+                    var imagePanel = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                    var pathBox = new TextBox { MinWidth = 250 };
+                    pathBox.SetBinding(TextBox.TextProperty, new Binding(field.PropertyName) { Source = _targetObject, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+                    var choose = new Button { Content = "Загрузить изображение…", Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                    choose.Click += async (_, _) =>
                     {
-                        Source = _targetObject,
-                    });
-
-                    imageGroup.Children.Add(img);
-
-                    Button btnBrowse = new Button { Content = "Выбрать изображение...", Width = 150, HorizontalAlignment = HorizontalAlignment.Left };
-
-                    btnBrowse.Click += async (s, args) =>
-                    {
-                        Microsoft.Win32.OpenFileDialog dlg = new();
-
-                        dlg.Filter = "Изображения|*.jpg;*.jpeg;*.png;*.bmp;*.webp;";
-                        if (dlg.ShowDialog() == true)
-                        {
-                            try
-                            {
-                                string serverFilename = await imageService.UploadImageAsync(dlg.FileName);
-                            }
-                            catch (Exception ex)
-                            {
-                                MessageBox.Show($"Ошибка при копировании картинки: {ex.Message}", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
-                            }
-                        }
+                        var file = new Microsoft.Win32.OpenFileDialog { Filter = "Изображения (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp" };
+                        if (file.ShowDialog(this) != true) return;
+                        try { pathBox.Text = await _imageService.UploadImageAsync(file.FileName); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Ошибка загрузки", MessageBoxButton.OK, MessageBoxImage.Error); }
                     };
-                    imageGroup.Children.Add(btnBrowse);
-
-                    inputControl = imageGroup;
+                    imagePanel.Children.Add(pathBox); imagePanel.Children.Add(choose); editor = imagePanel;
+                    break;
+                default:
+                    editor = new TextBlock { Text = "Тип поля не поддерживается", Foreground = System.Windows.Media.Brushes.DarkRed };
                     break;
             }
+            FieldsContainer.Children.Add(editor);
         }
+        if (!hasEditableField) SaveButton.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task ExecuteAsync(Func<object, Task> action)
+    {
+        SaveButton.IsEnabled = DeleteButton.IsEnabled = false;
+        try
+        {
+            await action(_targetObject);
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Не удалось сохранить", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally { SaveButton.IsEnabled = DeleteButton.IsEnabled = true; }
     }
 }

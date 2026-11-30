@@ -1,4 +1,4 @@
-<UserControl x:Class="CactiShop.Desktop.Views.CollectionGridView"
+﻿<UserControl x:Class="CactiShop.Desktop.Views.CollectionGridView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
@@ -7,6 +7,8 @@
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     <Grid>
-        <DataGrid x:Name="CollectionDataGrid"/>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Button x:Name="AddButton" Grid.Row="0" Content="Добавить" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+        <DataGrid Grid.Row="1" x:Name="CollectionDataGrid"/>
     </Grid>
 </UserControl>

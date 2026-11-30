@@ -4,7 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CactiShop.Desktop.ViewModels;
 
-/// <summary>Shared page state and resilient asynchronous command execution.</summary>
+/// <summary>
+///     Базовый класс для всех страниц: загрузка, ошибка и единая обработка исключений.
+/// </summary>
 public abstract partial class PageViewModel : ObservableObject
 {
     [ObservableProperty]
@@ -16,15 +18,25 @@ public abstract partial class PageViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
+    /// <summary>
+    ///     Вызывается навигацией сразу после открытия страницы.
+    /// </summary>
     public virtual Task OnNavigatedToAsync(object? parameter) => Task.CompletedTask;
+
+    /// <summary>
+    ///     Вызывается навигацией перед открытием следующей страницы.
+    /// </summary>
     public virtual Task<bool> OnNavigatingFromAsync() => Task.FromResult(true);
 
+    /// <summary>
+    ///     Выполнить обращение к сервису: показать загрузку, поймать ошибку, положить её текст в ErrorMessage.
+    /// </summary>
     protected async Task RunAsync(Func<Task> action)
     {
         if (IsBusy) return;
+
         IsBusy = true;
         ErrorMessage = null;
-
         try
         {
             await action();

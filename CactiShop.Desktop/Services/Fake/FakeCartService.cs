@@ -1,4 +1,4 @@
-using CactiShop.Desktop.Services.Interfaces;
+﻿using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Services.Fake;
 
@@ -11,13 +11,14 @@ public sealed class FakeCartService : ICartService
     {
         ValidateProductId(productId);
         await Task.Delay(80, ct).ConfigureAwait(false);
-        lock (_sync) return _items.GetValueOrDefault(productId);
+        lock (_sync)
+            return _items.GetValueOrDefault(productId);
     }
 
     public async Task SetProductQuantity(int productId, int quantity, CancellationToken ct = default)
     {
         ValidateProductId(productId);
-        if (quantity < 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+        if (quantity is < 0 or > 99) throw new ArgumentOutOfRangeException(nameof(quantity), "Количество должно быть от 0 до 99.");
         await Task.Delay(80, ct).ConfigureAwait(false);
         lock (_sync)
         {

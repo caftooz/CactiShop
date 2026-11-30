@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CactiShop.Desktop.ViewModels;
 
-internal partial class OrderViewModel(
+public partial class OrderViewModel(
     IOrderService _orderService
     ) : PageViewModel
 {

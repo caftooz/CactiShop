@@ -1,4 +1,6 @@
+﻿using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -32,7 +34,9 @@ public sealed class ApiClient(HttpClient client, ISessionService session)
         using var file = new StreamContent(stream);
         file.Headers.ContentType = new MediaTypeHeaderValue(Path.GetExtension(filePath).ToLowerInvariant() switch
         {
-            ".png" => "image/png", ".webp" => "image/webp", ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".jpg" or ".jpeg" => "image/jpeg",
             _ => "application/octet-stream"
         });
         using var form = new MultipartFormDataContent();
@@ -45,7 +49,10 @@ public sealed class ApiClient(HttpClient client, ISessionService session)
     {
         using var response = await SendRawAsync(request, ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            if (default(T) is not null) return default!;
             throw new ApiException((int)response.StatusCode, "Сервер вернул пустой ответ.");
+        }
 
         var value = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct).ConfigureAwait(false);
         return value is not null ? value : throw new ApiException((int)response.StatusCode, "Сервер вернул пустой ответ.");

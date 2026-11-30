@@ -9,13 +9,15 @@ public partial class ProductDetailsViewModel(
     ICatalogService _catalogService,
     INavigationService _navigationService,
     IImageService _imageService,
-    ICartService _cartService
+    ICartService _cartService,
+    IFavoriteService _favoriteService
     ) : PageViewModel
 {
 
     [ObservableProperty]
     private bool _hasModel;
     public bool HasInCart => Quantity > 0;
+    public bool IsFavorite => _favoriteService.Contains(_productId);
 
     private int _productId;
 
@@ -40,15 +42,17 @@ public partial class ProductDetailsViewModel(
 
         Image = await _imageService.GetImageAsync(model?.ImageUrl);
         await LoadQuantityAsync();
+        OnPropertyChanged(nameof(IsFavorite));
     });
 
     public override async Task<bool> OnNavigatingFromAsync()
     {
+        if (_productId <= 0) return true;
         if (Quantity != await _cartService.GetProductQuantity(_productId))
         {
             await _cartService.SetProductQuantity(_productId, Quantity);
         }
-        return await Task.FromResult(true);
+        return true;
     }
     public async Task LoadQuantityAsync() { Quantity = await _cartService.GetProductQuantity(_productId); }
 
@@ -80,8 +84,11 @@ public partial class ProductDetailsViewModel(
     public void DecreaseQuantity() { if (Quantity > 0) Quantity--; }
 
     [RelayCommand]
-    public void AddToCart() => Quantity++;
+    public void AddToCart() { if (Quantity < 99) Quantity++; }
 
     [RelayCommand]
-    private void GoBack() => _navigationService.GoBack();
+    public void ToggleFavorite() { _favoriteService.Toggle(_productId); OnPropertyChanged(nameof(IsFavorite)); }
+
+    [RelayCommand]
+    private Task GoBackAsync() => _navigationService.GoBackAsync();
 }

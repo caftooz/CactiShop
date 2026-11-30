@@ -40,10 +40,12 @@ public partial class NavigationService : ObservableObject, INavigationService
         await page.OnNavigatedToAsync(parameter);
     }
 
-    public void GoBack()
+    public async Task GoBackAsync()
     {
-        if (CanGoBack)
-            CurrentPage = _history.Pop();
+        if (!CanGoBack) return;
+        if (CurrentPage is not null && !await CurrentPage.OnNavigatingFromAsync()) return;
+        CurrentPage = _history.Pop();
+        if (CurrentPage is not null) await CurrentPage.OnNavigatedToAsync(null);
     }
 
 }

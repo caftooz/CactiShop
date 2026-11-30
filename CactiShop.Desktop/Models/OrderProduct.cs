@@ -1,6 +1,6 @@
 ﻿namespace CactiShop.Desktop.Models;
 
-internal record OrderProduct
+public record OrderProduct
 (
     string ProductName,
     decimal ProductPrice,

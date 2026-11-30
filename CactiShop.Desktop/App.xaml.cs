@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Threading;
 using CactiShop.Desktop.Factories;
 using CactiShop.Desktop.Services;
@@ -23,37 +23,46 @@ public partial class App : Application
             .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureServices((context, services) => ConfigureServices(context.Configuration, services))
             .Build();
+
         DispatcherUnhandledException += OnUnhandledException;
     }
 
     private static void ConfigureServices(IConfiguration config, IServiceCollection services)
     {
+        // Global services
         services.AddSingleton<ISessionService, SessionService>();
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IDialogService, DialogService>();
+        services.AddSingleton<IFavoriteService, FavoriteService>();
 
+        // Options
         var apiOptions = config.GetSection(ApiOptions.SectionName).Get<ApiOptions>()
-            ?? throw new InvalidOperationException("Нет секции Api в appsettings.json");
+                 ?? throw new InvalidOperationException("Нет секции Api в appsettings.json");
+
         services.AddOptions<ApiOptions>()
             .Bind(config.GetSection(ApiOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddSingleton(apiOptions);
+        services.AddHttpClient<ApiClient>(http =>
+        {
+            http.BaseAddress = new Uri(apiOptions.BaseUrl);
+            http.Timeout = TimeSpan.FromSeconds(15);
+        });
 
+        // API services
         if (apiOptions.UseFake)
         {
-            services.AddSingleton<ICatalogService, FakeCatalogService>();
+            services.AddSingleton<FakeCatalogService>();
+            services.AddSingleton<ICatalogService>(sp => sp.GetRequiredService<FakeCatalogService>());
             services.AddSingleton<IAuthService, FakeAuthService>();
             services.AddSingleton<ICartService, FakeCartService>();
-            services.AddSingleton<IOrderService, FakeOrderService>();
+            services.AddSingleton<FakeOrderService>();
+            services.AddSingleton<IOrderService>(sp => sp.GetRequiredService<FakeOrderService>());
             services.AddSingleton<IAdminService, FakeAdminService>();
         }
         else
         {
-            services.AddHttpClient<ApiClient>(http =>
-            {
-                http.BaseAddress = new Uri(apiOptions.BaseUrl);
-                http.Timeout = TimeSpan.FromSeconds(15);
-            });
             services.AddTransient<ICatalogService, CatalogService>();
             services.AddTransient<IAuthService, AuthService>();
             services.AddTransient<ICartService, CartService>();
@@ -61,6 +70,7 @@ public partial class App : Application
             services.AddTransient<IAdminService, AdminService>();
         }
 
+        // ImageService
         services.AddHttpClient(ImageService.HttpClientName, http =>
         {
             http.BaseAddress = apiOptions.UseFake
@@ -70,12 +80,23 @@ public partial class App : Application
         });
         services.AddSingleton<IImageService, ImageService>();
 
+        // ViewModels
         services.AddSingleton<MainViewModel>();
+
         services.AddTransient<CatalogViewModel>();
         services.AddTransient<ProductDetailsViewModel>();
         services.AddTransient<LoginViewModel>();
         services.AddTransient<RegisterViewModel>();
+        services.AddTransient<CartViewModel>();
+        services.AddTransient<FavoritesViewModel>();
+        services.AddTransient<ProfileViewModel>();
+        services.AddTransient<OrderViewModel>();
+        services.AddTransient<AdminViewModel>();
+
+        // Factories
         services.AddSingleton<ProductSummaryViewModelFactory>();
+
+        // Windows
         services.AddSingleton<MainWindow>();
     }
 

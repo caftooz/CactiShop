@@ -38,15 +38,19 @@ public partial class MainViewModel : ObservableObject
     private Task OpenCatalogAsync() => NavigationService.NavigateToAsync<CatalogViewModel>(clearHistory: true);
 
     [RelayCommand]
-    private void OpenCart() => _dialogService.ShowInfo("Корзина");
-    [RelayCommand]
-    private void OpenFavorites() => _dialogService.ShowInfo("Избранное");
+    private Task OpenCartAsync() => NavigationService.NavigateToAsync<CartViewModel>();
 
     [RelayCommand]
-    private void OpenProfile() => _dialogService.ShowInfo("Мой профиль");
+    private Task OpenFavoritesAsync() => NavigationService.NavigateToAsync<FavoritesViewModel>();
 
     [RelayCommand]
-    private void OpenAdmin() => _dialogService.ShowInfo("Админ панель");
+    private Task OpenProfileAsync() => NavigationService.NavigateToAsync<ProfileViewModel>();
+
+    [RelayCommand]
+    private Task OpenOrdersAsync() => NavigationService.NavigateToAsync<OrderViewModel>();
+
+    [RelayCommand]
+    private Task OpenAdminAsync() => NavigationService.NavigateToAsync<AdminViewModel>();
 
     [RelayCommand]
     private Task SignInAsync() => NavigationService.NavigateToAsync<LoginViewModel>();

@@ -12,15 +12,17 @@ public partial class ProductSummaryViewModel : ObservableObject, IAsyncDisposabl
     private INavigationService _navService;
     private IImageService _imageService;
     private ICartService _cartService;
+    private IFavoriteService _favoriteService;
 
     private int _oldQuantity;
 
-    public ProductSummaryViewModel(ProductSummary model, INavigationService navService, IImageService imageService, ICartService cartService)
+    public ProductSummaryViewModel(ProductSummary model, INavigationService navService, IImageService imageService, ICartService cartService, IFavoriteService favoriteService)
     {
         _model = model;
         _navService = navService;
         _imageService = imageService;
         _cartService = cartService;
+        _favoriteService = favoriteService;
     }
 
     public async Task LoadDataAsync()
@@ -30,7 +32,9 @@ public partial class ProductSummaryViewModel : ObservableObject, IAsyncDisposabl
     }
 
     public bool HasInCart => Quantity > 0;
+    public bool IsFavorite => _favoriteService.Contains(_model.Id);
 
+    public int ProductId => _model.Id;
     public string Name => _model.Name;
     public string CategoryName => _model.CategoryName;
     public string PriceText => $"{_model.Price:0.00} ₽";
@@ -51,7 +55,10 @@ public partial class ProductSummaryViewModel : ObservableObject, IAsyncDisposabl
     public void DecreaseQuantity() { if (Quantity > 0) Quantity--; }
 
     [RelayCommand]
-    public void AddToCart() => Quantity++;
+    public void AddToCart() { if (Quantity < 99) Quantity++; }
+
+    [RelayCommand]
+    public void ToggleFavorite() { _favoriteService.Toggle(_model.Id); OnPropertyChanged(nameof(IsFavorite)); }
 
     [RelayCommand]
     public Task OpenProductAsync() =>

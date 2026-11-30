@@ -11,6 +11,7 @@
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#E6ECF8" />
     <SolidColorBrush x:Key="DangerBrush" Color="#BD3D33" />
     <SolidColorBrush x:Key="DangerSoftBrush" Color="#FBEAE8" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#237A45" />
 
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />

@@ -1,7 +1,12 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:vm="clr-namespace:CactiShop.Desktop.ViewModels"
                     xmlns:views="clr-namespace:CactiShop.Desktop.Views">
+    <DataTemplate DataType="{x:Type vm:CartViewModel}"><views:CartView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:FavoritesViewModel}"><views:FavoritesView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ProfileViewModel}"><views:ProfileView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:OrderViewModel}"><views:OrdersView/></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AdminViewModel}"><views:AdminView/></DataTemplate>
 
     <DataTemplate DataType="{x:Type vm:CatalogViewModel}">
         <views:CatalogView/>

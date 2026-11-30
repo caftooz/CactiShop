@@ -54,6 +54,7 @@
                             Style="{StaticResource GhostButton}"
                             Command="{Binding OpenFavoritesCommand}"
                             Visibility="{Binding IsLoggedIn, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button Content="Заказы" Style="{StaticResource GhostButton}" Command="{Binding OpenOrdersCommand}" Visibility="{Binding IsLoggedIn, Converter={StaticResource BoolToVisibility}}"/>
                     <Button Content="Профиль" 
                             Style="{StaticResource GhostButton}"
                             Command="{Binding OpenProfileCommand}"

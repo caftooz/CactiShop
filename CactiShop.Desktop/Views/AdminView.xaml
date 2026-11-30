@@ -1,0 +1,19 @@
+<UserControl
+    x:Class="CactiShop.Desktop.Views.AdminView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    
+    <DockPanel Margin="12">
+        <TextBlock DockPanel.Dock="Top"
+                   Text="Администрирование"
+                   FontSize="24"
+                   FontWeight="Bold"
+                   Margin="0,0,0,8"/>
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding ErrorMessage}"
+                   Foreground="{StaticResource DangerBrush}"
+                   TextWrapping="Wrap"/>
+        <ContentControl Content="{Binding TabControl}"/>
+    </DockPanel>
+    
+</UserControl>

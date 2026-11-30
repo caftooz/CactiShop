@@ -17,7 +17,7 @@ public class CatalogController : ControllerBase
     }
 
     [HttpGet(ApiRoutes.Catalog.List)]
-    public async Task<ActionResult<List<ProductListItemDto>>> GetCatalog([FromQuery] ProductQuery q)
+    public async Task<ActionResult<List<ProductListItemDto>>> GetCatalog([FromQuery] ProductQuery q, CancellationToken ct)
     {
         var query = _context.Products.Where(p => p.IsActive);
 
@@ -29,7 +29,7 @@ public class CatalogController : ControllerBase
 
         return await query.Select(p => new ProductListItemDto(
             p.Id, p.Name, p.Price, p.Category.Name, p.ImagePath, p.AvgRate, p.Quantity))
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     [HttpGet(ApiRoutes.Catalog.ById)]
@@ -38,7 +38,7 @@ public class CatalogController : ControllerBase
         var product = await _context.Products
             .Include(p => p.Category)
             .Include(p => p.ProductReviews)
-            .ThenInclude(pr => pr.User.Name).FirstOrDefaultAsync(p => p.Id == id);
+            .ThenInclude(pr => pr.User).FirstOrDefaultAsync(p => p.Id == id, HttpContext.RequestAborted);
         if (product == null) return NotFound(new { message = "Товар не найден" });
 
         return Ok(new ProductDetailsDto(
@@ -49,9 +49,9 @@ public class CatalogController : ControllerBase
     }
 
     [HttpGet(ApiRoutes.Categories.List)]
-    public async Task<ActionResult<List<CategoryDto>>> GetCategories()
+    public async Task<ActionResult<List<CategoryDto>>> GetCategories(CancellationToken ct)
     {
-        var categories = await _context.Categories.Select(c => new CategoryDto(c.Id, c.Name)).ToListAsync();
+        var categories = await _context.Categories.Select(c => new CategoryDto(c.Id, c.Name)).ToListAsync(ct);
         return Ok(categories);
     }
 

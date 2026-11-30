@@ -7,5 +7,5 @@ public interface INavigationService
     PageViewModel? CurrentPage { get; }
     bool CanGoBack { get; }
     Task NavigateToAsync<TViewModel>(object? parameter = null, bool clearHistory = false) where TViewModel : PageViewModel;
-    void GoBack();
+    Task GoBackAsync();
 }
