@@ -44,41 +44,38 @@ public partial class App : Application
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddSingleton(apiOptions);
-        services.AddHttpClient<ApiClient>(http =>
-        {
-            http.BaseAddress = new Uri(apiOptions.BaseUrl);
-            http.Timeout = TimeSpan.FromSeconds(15);
-        });
-
         // API services
         if (apiOptions.UseFake)
         {
+            services.AddSingleton<IImageService, FakeImageService>();
             services.AddSingleton<FakeCatalogService>();
             services.AddSingleton<ICatalogService>(sp => sp.GetRequiredService<FakeCatalogService>());
             services.AddSingleton<IAuthService, FakeAuthService>();
-            services.AddSingleton<ICartService, FakeCartService>();
+            services.AddSingleton<FakeCartService>();
+            services.AddSingleton<ICartService>(sp => sp.GetRequiredService<FakeCartService>());
             services.AddSingleton<FakeOrderService>();
             services.AddSingleton<IOrderService>(sp => sp.GetRequiredService<FakeOrderService>());
             services.AddSingleton<IAdminService, FakeAdminService>();
         }
         else
         {
+            services.AddHttpClient<ApiClient>(http =>
+            {
+                http.BaseAddress = new Uri(apiOptions.BaseUrl);
+                http.Timeout = TimeSpan.FromSeconds(15);
+            }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false });
+            services.AddHttpClient(ImageService.HttpClientName, http =>
+            {
+                http.BaseAddress = new Uri(new Uri(apiOptions.BaseUrl), "image/");
+                http.Timeout = TimeSpan.FromSeconds(15);
+            });
+            services.AddSingleton<IImageService, ImageService>();
             services.AddTransient<ICatalogService, CatalogService>();
             services.AddTransient<IAuthService, AuthService>();
             services.AddTransient<ICartService, CartService>();
             services.AddTransient<IOrderService, OrderService>();
             services.AddTransient<IAdminService, AdminService>();
         }
-
-        // ImageService
-        services.AddHttpClient(ImageService.HttpClientName, http =>
-        {
-            http.BaseAddress = apiOptions.UseFake
-                ? new Uri(AppContext.BaseDirectory)
-                : new Uri(apiOptions.BaseUrl + "image/");
-            http.Timeout = TimeSpan.FromSeconds(15);
-        });
-        services.AddSingleton<IImageService, ImageService>();
 
         // ViewModels
         services.AddSingleton<MainViewModel>();

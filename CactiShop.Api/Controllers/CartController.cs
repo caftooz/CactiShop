@@ -1,6 +1,5 @@
 ﻿using System.Security.Claims;
 using CactiShop.Api.Data;
-using CactiShop.Api.Data.Models;
 using CactiShop.Contracts;
 using CactiShop.Contracts.Cart;
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +16,14 @@ public class CartController : ControllerBase
     public CartController(AppDbContext context)
     {
         _context = context;
+    }
+
+    [HttpGet(ApiRoutes.Cart.Items)]
+    public async Task<ActionResult<Dictionary<int, int>>> GetCart(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        return Ok(await _context.CartItems.Where(item => item.UserId == userId)
+            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity, ct));
     }
 
     [HttpGet(ApiRoutes.Cart.ItemById)]
@@ -48,24 +55,11 @@ public class CartController : ControllerBase
         if (product is null) return BadRequest(new { message = "Товар не найден или снят с продажи." });
         if (dto.NewQuantity > product.Quantity)
             return BadRequest(new { message = $"Доступно только {product.Quantity} шт." });
-        CartItem? cartItem = await _context.CartItems.FirstOrDefaultAsync(ci => ci.ProductId == dto.ProductId && ci.UserId == userId, ct);
-        if (cartItem != null)
-        {
-            cartItem.Quantity = dto.NewQuantity;
-            await _context.SaveChangesAsync(ct);
-            return Ok();
-        }
-
-        if (!await _context.Users.AnyAsync(u => u.Id == userId, ct))
-            return BadRequest(new { message = "Пользователь не найден" });
-        _context.CartItems.Add(new CartItem
-        {
-            UserId = userId,
-            ProductId = dto.ProductId,
-            Quantity = dto.NewQuantity
-        });
-
-        await _context.SaveChangesAsync(ct);
+        await _context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "CartItems" ("UserId", "ProductId", "Quantity")
+            VALUES ({userId}, {dto.ProductId}, {dto.NewQuantity})
+            ON CONFLICT ("UserId", "ProductId") DO UPDATE SET "Quantity" = EXCLUDED."Quantity"
+            """, ct);
         return Ok();
     }
 
@@ -77,7 +71,7 @@ public class CartController : ControllerBase
         var cartItem = await _context.CartItems.FirstOrDefaultAsync(ci => ci.ProductId == productId && ci.UserId == userId, ct);
 
         if (cartItem == null)
-            return BadRequest(new { message = "Товара нет в корзине" });
+            return NoContent();
 
         _context.CartItems.Remove(cartItem);
         await _context.SaveChangesAsync(ct);

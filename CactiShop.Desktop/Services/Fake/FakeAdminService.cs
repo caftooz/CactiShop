@@ -12,40 +12,93 @@ public sealed class FakeAdminService(FakeCatalogService catalog, FakeOrderServic
     private readonly List<ProductReviewListDto> _reviews = [
         new(1, "Хорошее качество, рекомендую.", "demo-user", "Молоко 1 л"),
         new(2, "Доставили быстро.", "demo-user", "Хлеб бородинский")];
-    private readonly List<OrderStatusDto> _statuses = [new(1, "Новый"), new(2, "Выполнен")];
+    private readonly List<OrderStatusDto> _statuses = [new(1, "Создан"), new(2, "Собирается"), new(3, "В пути"),
+        new(4, "Готов к выдаче"), new(5, "Получен"), new(6, "Отменён")];
 
     public Task<IReadOnlyList<Order>> GetAllOrdersAsync(CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); return Task.FromResult(orders.GetAllOrders()); }
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(orders.GetAllOrders());
+    }
     public Task<IReadOnlyList<ProductReviewListDto>> GetAllReviewsAsync(CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); return Task.FromResult<IReadOnlyList<ProductReviewListDto>>(_reviews.ToList()); }
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<ProductReviewListDto>>(_reviews.ToList());
+    }
     public Task<IReadOnlyList<OrderStatusDto>> GetOrderStatusesAsync(CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); return Task.FromResult<IReadOnlyList<OrderStatusDto>>(_statuses.ToList()); }
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<OrderStatusDto>>(_statuses.ToList());
+    }
 
-    public Task<object> CreateProductAsync(CreateProductDto dto, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); catalog.AddProduct(dto); return Success(); }
-    public Task<object> UpdateProductAsync(UpdateProductDto dto, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); Validate(dto.Name, dto.Price); catalog.UpdateProduct(dto); return Success(); }
-    public Task<object> DeleteProductAsync(int id, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); catalog.DeleteProduct(id); return Success(); }
-    public Task<object> UpdateCategoryAsync(Category category, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); if (string.IsNullOrWhiteSpace(category.Name)) throw new ArgumentException("Название категории обязательно."); catalog.UpdateCategory(category); return Success(); }
-    public Task<object> DeleteCategoryAsync(int categoryId, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); catalog.DeleteCategory(categoryId); return Success(); }
-    public Task<object> UpdateOrderAsync(Order order, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); if (!_statuses.Any(s => s.Name == order.Status)) throw new ArgumentException("Неизвестный статус заказа."); orders.UpdateOrder(order); return Success(); }
-    public Task<object> DeleteOrderAsync(int orderId, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); orders.DeleteOrder(orderId); return Success(); }
-    public Task<object> UpdateOrderPointAsync(OrderPointDto point, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); if (string.IsNullOrWhiteSpace(point.Address)) throw new ArgumentException("Адрес пункта обязателен."); orders.UpdatePoint(point); return Success(); }
-    public Task<object> DeleteOrderPointAsync(int orderPointId, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); orders.DeletePoint(orderPointId); return Success(); }
-    public Task<object> DeleteReviewAsync(int reviewId, CancellationToken ct = default)
-    { ct.ThrowIfCancellationRequested(); if (_reviews.RemoveAll(x => x.Id == reviewId) == 0) throw new KeyNotFoundException("Отзыв не найден."); return Success(); }
+    public Task CreateProductAsync(CreateProductDto dto, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        catalog.AddProduct(dto);
+        return Task.CompletedTask;
+    }
+    public Task UpdateProductAsync(UpdateProductDto dto, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Validate(dto.Name, dto.Price);
+        catalog.UpdateProduct(dto);
+        return Task.CompletedTask;
+    }
+    public Task DeleteProductAsync(int id, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        catalog.DeleteProduct(id);
+        return Task.CompletedTask;
+    }
+    public Task UpdateCategoryAsync(Category category, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(category.Name)) throw new ArgumentException("Название категории обязательно.");
+        catalog.UpdateCategory(category);
+        return Task.CompletedTask;
+    }
+    public Task DeleteCategoryAsync(int categoryId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        catalog.DeleteCategory(categoryId);
+        return Task.CompletedTask;
+    }
+    public Task UpdateOrderAsync(Order order, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!_statuses.Any(s => s.Name == order.Status)) throw new ArgumentException("Неизвестный статус заказа.");
+        orders.UpdateOrder(order);
+        return Task.CompletedTask;
+    }
+    public Task DeleteOrderAsync(int orderId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        orders.DeleteOrder(orderId);
+        return Task.CompletedTask;
+    }
+    public Task UpdateOrderPointAsync(OrderPointDto point, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(point.Address)) throw new ArgumentException("Адрес пункта обязателен.");
+        orders.UpdatePoint(point);
+        return Task.CompletedTask;
+    }
+    public Task DeleteOrderPointAsync(int orderPointId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        orders.DeletePoint(orderPointId);
+        return Task.CompletedTask;
+    }
+    public Task DeleteReviewAsync(int reviewId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (_reviews.RemoveAll(x => x.Id == reviewId) == 0) throw new KeyNotFoundException("Отзыв не найден.");
+        return Task.CompletedTask;
+    }
 
     private static void Validate(string name, decimal price)
-    { if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Название товара обязательно."); if (price < 0) throw new ArgumentOutOfRangeException(nameof(price)); }
-    private static async Task<object> Success()
     {
-        return new { success = true };
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Название товара обязательно.");
+        if (price < 0) throw new ArgumentOutOfRangeException(nameof(price));
     }
 }

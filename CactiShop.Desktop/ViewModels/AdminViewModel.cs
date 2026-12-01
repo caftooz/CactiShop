@@ -120,14 +120,8 @@ public class AdminViewModel : PageViewModel
         var productReviewsConfig = new EditConfig<ProductReviewListDto>(productReviewsConfigs,
             _ => Task.CompletedTask, pr => _adminService.DeleteReviewAsync(pr.Id));
 
-        Action<object> onProductEdit = ps =>
-        {
-            if (ps is not ProductSummary summary) return;
-            _ = OpenProductEditorAsync(summary, productEditConfig);
-        };
-
         _tabControl.Items.Clear();
-        _tabControl.Items.Add(CreateTab("Товары", productsData, productEditConfig, onProductEdit, async () =>
+        _tabControl.Items.Add(CreateTab("Товары", productsData, productEditConfig, item => OpenProductEditorAsync((ProductSummary)item, productEditConfig), async () =>
         {
             var model = new ProductEditModel { CategoryName = categories.FirstOrDefault()?.Name ?? string.Empty, Price = 0, Description = string.Empty };
             var createConfig = new EditConfig<object>(productConfigs,
@@ -138,39 +132,46 @@ public class AdminViewModel : PageViewModel
         }));
         _tabControl.Items.Add(CreateTab("Категории", categories, categoryConfig, item =>
         {
-            if (item is Category category) new UniversalEditWindow(new CategoryEditModel(category), categoryConfig, _imageService).ShowDialog();
+            return Task.FromResult(new UniversalEditWindow(new CategoryEditModel((Category)item), categoryConfig, _imageService).ShowDialog() == true);
         }));
         _tabControl.Items.Add(CreateTab("Заказы", ordersData, orderConfig, item =>
         {
-            if (item is Order order) new UniversalEditWindow(new OrderEditModel(order), orderConfig, _imageService).ShowDialog();
+            return Task.FromResult(new UniversalEditWindow(new OrderEditModel((Order)item), orderConfig, _imageService).ShowDialog() == true);
         }));
         _tabControl.Items.Add(CreateTab("Пункты выдачи", orderPoints, orderPointsConfig, item =>
         {
-            if (item is OrderPointDto point) new UniversalEditWindow(new OrderPointEditModel(point), orderPointsConfig, _imageService).ShowDialog();
+            return Task.FromResult(new UniversalEditWindow(new OrderPointEditModel((OrderPointDto)item), orderPointsConfig, _imageService).ShowDialog() == true);
         }));
         _tabControl.Items.Add(CreateTab("Отзывы", reviewsData, productReviewsConfig));
     }
 
-    private async Task OpenProductEditorAsync(ProductSummary summary, IEditConfig config)
+    private async Task<bool> OpenProductEditorAsync(ProductSummary summary, IEditConfig config)
     {
         try
         {
             var details = await _catalogService.GetProductAsync(summary.Id);
             var editModel = new ProductEditModel
             {
-                Id = details.Id, Name = details.Name, CategoryName = details.CategoryName,
-                Price = details.Price, ImageUrl = details.ImageUrl, Description = details.Description
+                Id = details.Id,
+                Name = details.Name,
+                CategoryName = details.CategoryName,
+                Price = details.Price,
+                ImageUrl = details.ImageUrl,
+                Description = details.Description
             };
-            new UniversalEditWindow(editModel, config, _imageService).ShowDialog();
+            return new UniversalEditWindow(editModel, config, _imageService).ShowDialog() == true;
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); return false; }
     }
 
-    private TabItem CreateTab(string name, IEnumerable<object> collection, IEditConfig config, Action<object>? onEdit = null, Func<Task>? onAdd = null)
+    private TabItem CreateTab(string name, IEnumerable<object> collection, IEditConfig config, Func<object, Task<bool>>? onEdit = null, Func<Task>? onAdd = null)
     {
-        onEdit ??= o => new UniversalEditWindow(o, config, _imageService).ShowDialog();
+        onEdit ??= o => Task.FromResult(new UniversalEditWindow(o, config, _imageService).ShowDialog() == true);
 
-        var collectionGrid = new CollectionGridView(collection, onEdit, onAdd);
+        var collectionGrid = new CollectionGridView(collection, async item =>
+        {
+            if (await onEdit(item)) await InitializeAsync();
+        }, onAdd);
 
         return new TabItem
         {

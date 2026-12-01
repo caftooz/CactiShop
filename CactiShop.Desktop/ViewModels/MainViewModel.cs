@@ -7,14 +7,12 @@ namespace CactiShop.Desktop.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly ISessionService _sessionService;
-    private readonly IDialogService _dialogService;
     private readonly IAuthService _authService;
 
-    public MainViewModel(INavigationService navigationService, ISessionService sessionService, IDialogService dialogService, IAuthService authService)
+    public MainViewModel(INavigationService navigationService, ISessionService sessionService, IAuthService authService)
     {
         NavigationService = navigationService;
         _sessionService = sessionService;
-        _dialogService = dialogService;
         _authService = authService;
 
         _sessionService.CurrentUserChanged += (_, _) =>
@@ -56,5 +54,9 @@ public partial class MainViewModel : ObservableObject
     private Task SignInAsync() => NavigationService.NavigateToAsync<LoginViewModel>();
 
     [RelayCommand]
-    private void SignOut() => _authService.Logout();
+    private async Task SignOutAsync()
+    {
+        _authService.Logout();
+        await NavigationService.NavigateToAsync<CatalogViewModel>(clearHistory: true);
+    }
 }

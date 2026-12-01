@@ -63,7 +63,14 @@ public class OrdersController : ControllerBase
             .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.ProductQuantity) })
             .ToList();
 
-        var productIds = dto.OrderProducts.Select(i => i.ProductId).ToList();
+        if (items.Any(item => item.Quantity > 99))
+            return BadRequest("Количество каждого товара должно быть от 1 до 99.");
+        if (dto.OrderPointId.HasValue == !string.IsNullOrWhiteSpace(dto.DeliveryAddress))
+            return BadRequest("Выберите пункт выдачи или укажите адрес доставки.");
+
+        var productIds = items.Select(item => item.ProductId).ToList();
+        var userId = GetUserId();
+        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
 
         var prices = await _context.Products
             .Where(p => productIds.Contains(p.Id) && p.IsActive)
@@ -78,11 +85,22 @@ public class OrdersController : ControllerBase
             !await _context.OrderPoints.AnyAsync(point => point.Id == pointId, ct))
             return BadRequest("Пункт выдачи не найден.");
 
+        foreach (var item in items.OrderBy(item => item.ProductId))
+        {
+            var changed = await _context.Products
+                .Where(product => product.Id == item.ProductId && product.IsActive && product.Quantity >= item.Quantity)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.Quantity,
+                    product => product.Quantity - item.Quantity), ct);
+            if (changed == 0) return Conflict("Остаток изменился. Обновите корзину.");
+        }
+
+        await _context.CartItems.Where(item => item.UserId == userId && productIds.Contains(item.ProductId))
+            .ExecuteDeleteAsync(ct);
         var order = new Order
         {
             OrderPointId = dto.OrderPointId,
             DeliveryAddress = dto.DeliveryAddress,
-            UserId = GetUserId(),
+            UserId = userId,
             StatusId = 1,
             Date = DateOnly.FromDateTime(DateTime.UtcNow),
             OrderProducts = items.Select(op => new OrderProduct
@@ -95,6 +113,7 @@ public class OrdersController : ControllerBase
         _context.Orders.Add(order);
         await _context.SaveChangesAsync(ct);
 
+        await transaction.CommitAsync(ct);
         return Ok(order.Id);
     }
     [HttpPatch("{id:int}")]

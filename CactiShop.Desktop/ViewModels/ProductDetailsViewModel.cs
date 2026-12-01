@@ -10,17 +10,12 @@ public partial class ProductDetailsViewModel(
     INavigationService _navigationService,
     IImageService _imageService,
     ICartService _cartService,
-    IFavoriteService _favoriteService
-    ) : PageViewModel
+    IFavoriteService favorites, ISessionService session, IDialogService dialogs
+    ) : ProductActionsViewModel(_cartService, favorites, session, dialogs)
 {
 
     [ObservableProperty]
     private bool _hasModel;
-    public bool HasInCart => Quantity > 0;
-    public bool IsFavorite => _favoriteService.Contains(_productId);
-
-    private int _productId;
-
     public override Task OnNavigatedToAsync(object? parameter) => RunAsync(async () =>
     {
         if (parameter is not int id)
@@ -31,7 +26,7 @@ public partial class ProductDetailsViewModel(
 
         if (model is not null)
         {
-            _productId = model.Id;
+            ProductId = model.Id;
             Name = model.Name;
             CategoryName = model.CategoryName;
             PriceText = $"{model.Price:0.00} ₽";
@@ -41,53 +36,27 @@ public partial class ProductDetailsViewModel(
 
 
         Image = await _imageService.GetImageAsync(model?.ImageUrl);
-        await LoadQuantityAsync();
-        OnPropertyChanged(nameof(IsFavorite));
+        if (HasModel) await LoadQuantityAsync();
+        OnPropertyChanged(nameof(FavoriteIcon));
     });
 
-    public override async Task<bool> OnNavigatingFromAsync()
-    {
-        if (_productId <= 0) return true;
-        if (Quantity != await _cartService.GetProductQuantity(_productId))
-        {
-            await _cartService.SetProductQuantity(_productId, Quantity);
-        }
-        return true;
-    }
-    public async Task LoadQuantityAsync() { Quantity = await _cartService.GetProductQuantity(_productId); }
+    [ObservableProperty]
+    private string _name = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasInCart))]
-    private int _quantity;
+    private string _categoryName = string.Empty;
 
     [ObservableProperty]
-    private string _name;
+    private string _priceText = string.Empty;
 
     [ObservableProperty]
-    private string _categoryName;
+    private string _avgRatingText = string.Empty;
 
     [ObservableProperty]
-    private string _priceText;
-
-    [ObservableProperty]
-    private string _avgRatingText;
-
-    [ObservableProperty]
-    private string _description;
+    private string _description = string.Empty;
 
     [ObservableProperty]
     private ImageSource? _image;
-
-    [RelayCommand]
-    public void IncreaseQuantity() { if (Quantity < 99) Quantity++; }
-    [RelayCommand]
-    public void DecreaseQuantity() { if (Quantity > 0) Quantity--; }
-
-    [RelayCommand]
-    public void AddToCart() { if (Quantity < 99) Quantity++; }
-
-    [RelayCommand]
-    public void ToggleFavorite() { _favoriteService.Toggle(_productId); OnPropertyChanged(nameof(IsFavorite)); }
 
     [RelayCommand]
     private Task GoBackAsync() => _navigationService.GoBackAsync();

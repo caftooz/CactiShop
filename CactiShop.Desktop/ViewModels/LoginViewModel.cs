@@ -25,7 +25,7 @@ public partial class LoginViewModel(
         return RunAsync(async () =>
         {
             await _authService.LoginAsync(Login.Trim(), Password);
-            await _navigationService.NavigateToAsync<CatalogViewModel>();
+            await _navigationService.NavigateToAsync<CatalogViewModel>(clearHistory: true);
         });
     }
 

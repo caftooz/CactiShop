@@ -8,10 +8,10 @@ namespace CactiShop.Desktop.Views;
 public partial class CollectionGridView : UserControl
 {
     private readonly IEnumerable<object> _collection;
-    private readonly Action<object> _onEditButton;
+    private readonly Func<object, Task> _onEditButton;
     private readonly Func<Task>? _onAdd;
 
-    public CollectionGridView(IEnumerable<object> collection, Action<object> onEditButton, Func<Task>? onAdd = null)
+    public CollectionGridView(IEnumerable<object> collection, Func<object, Task> onEditButton, Func<Task>? onAdd = null)
     {
         InitializeComponent();
         _collection = collection ?? throw new ArgumentNullException(nameof(collection));
@@ -52,9 +52,13 @@ public partial class CollectionGridView : UserControl
         var buttonFactory = new FrameworkElementFactory(typeof(Button));
         buttonFactory.SetValue(Button.ContentProperty, "Изменить");
         buttonFactory.SetValue(Button.MarginProperty, new Thickness(2));
-        buttonFactory.AddHandler(Button.ClickEvent, new RoutedEventHandler((sender, _) =>
+        buttonFactory.AddHandler(Button.ClickEvent, new RoutedEventHandler(async (sender, _) =>
         {
-            if (sender is Button button && button.DataContext is { } item) _onEditButton(item);
+            if (sender is not Button button || button.DataContext is not { } item) return;
+            button.IsEnabled = false;
+            try { await _onEditButton(item); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
+            finally { button.IsEnabled = true; }
         }));
         CollectionDataGrid.Columns.Add(new DataGridTemplateColumn
         {

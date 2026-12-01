@@ -27,8 +27,10 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
         foreach (var point in points) OrderPoints.Add(point);
         SelectedOrderPoint = OrderPoints.FirstOrDefault();
         var products = await catalog.GetCatalogAsync(new ProductQuery());
-        var quantities = await Task.WhenAll(products.Select(p => cart.GetProductQuantity(p.Id)));
-        for (var i = 0; i < products.Count; i++) if (quantities[i] > 0) Items.Add(new CartLine(products[i].Id, products[i].Name, products[i].Price, quantities[i]));
+        var quantities = await cart.GetQuantitiesAsync();
+        foreach (var product in products)
+            if (quantities.TryGetValue(product.Id, out var quantity))
+                Items.Add(new CartLine(product.Id, product.Name, product.Price, quantity));
         IsLoaded = true; OnPropertyChanged(nameof(Total)); OnPropertyChanged(nameof(IsEmpty));
     }
 
@@ -38,7 +40,6 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
         if (Items.Count == 0) throw new InvalidOperationException("Корзина пуста.");
         if (SelectedOrderPoint is null && string.IsNullOrWhiteSpace(DeliveryAddress)) throw new InvalidOperationException("Выберите пункт выдачи или укажите адрес доставки.");
         var orderId = await orders.CreateOrderAsync(new CreateOrderDto(string.IsNullOrWhiteSpace(DeliveryAddress) ? SelectedOrderPoint?.Id : null, string.IsNullOrWhiteSpace(DeliveryAddress) ? null : DeliveryAddress.Trim(), Items.Select(x => new CreateOrderProductsDto(x.ProductId, x.Quantity))));
-        await Task.WhenAll(Items.Select(x => cart.SetProductQuantity(x.ProductId, 0)));
         Items.Clear(); OnPropertyChanged(nameof(Total)); OnPropertyChanged(nameof(IsEmpty));
         StatusMessage = $"Заказ №{orderId} успешно оформлен.";
     }

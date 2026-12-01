@@ -11,7 +11,7 @@ namespace CactiShop.Desktop.ViewModels;
 
 public partial class CatalogViewModel(
     ICatalogService _catalogService,
-    ProductSummaryViewModelFactory _factory
+    ICartService cart, ISessionService session, ProductSummaryViewModelFactory _factory
     ) : PageViewModel
 {
     private static readonly Category AllCategories = new(0, "Все категории");
@@ -48,16 +48,6 @@ public partial class CatalogViewModel(
         await LoadProductsAsync();
     });
 
-    public override async Task<bool> OnNavigatingFromAsync()
-    {
-        List<Task> tasks = new();
-        foreach (var p in Products)
-            tasks.Add(p.DisposeAsync().AsTask());
-
-        await Task.WhenAll(tasks);
-        return true;
-    }
-
     [RelayCommand]
     private Task SearchAsync() => RunAsync(LoadProductsAsync);
 
@@ -87,14 +77,15 @@ public partial class CatalogViewModel(
 
         var items = await _catalogService.GetCatalogAsync(query);
 
+        var quantities = session.IsLoggedIn ? await cart.GetQuantitiesAsync() : new Dictionary<int, int>();
         Products.Clear();
 
         List<Task> tasks = new();
         foreach (var p in items)
         {
-            var pvm = _factory.Create(p);
+            var pvm = _factory.Create(p, quantities.GetValueOrDefault(p.Id));
             Products.Add(pvm);
-            tasks.Add(pvm.LoadDataAsync());
+            tasks.Add(pvm.LoadImageAsync());
         }
 
         await Task.WhenAll(tasks);

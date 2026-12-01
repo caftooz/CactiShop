@@ -33,7 +33,7 @@ public partial class RegisterViewModel(
         {
             await _authService.RegisterAsync(Login.Trim(), Password, ConfirmPassword);
             await _authService.LoginAsync(Login.Trim(), Password);
-            await _navigationService.NavigateToAsync<CatalogViewModel>();
+            await _navigationService.NavigateToAsync<CatalogViewModel>(clearHistory: true);
         });
     }
 

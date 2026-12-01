@@ -11,5 +11,6 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet build CactiShop.slnx -c Release
+      - run: dotnet run --project tests/CactiShop.Smoke -c Release
       - run: dotnet format CactiShop.slnx --verify-no-changes
         if: github.event.pull_request.user.login != 'dependabot[bot]'

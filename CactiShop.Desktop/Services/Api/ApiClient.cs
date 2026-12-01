@@ -50,7 +50,6 @@ public sealed class ApiClient(HttpClient client, ISessionService session)
         using var response = await SendRawAsync(request, ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NoContent)
         {
-            if (default(T) is not null) return default!;
             throw new ApiException((int)response.StatusCode, "Сервер вернул пустой ответ.");
         }
 
@@ -68,7 +67,7 @@ public sealed class ApiClient(HttpClient client, ISessionService session)
             HttpResponseMessage response;
             try
             {
-                response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -78,9 +77,8 @@ public sealed class ApiClient(HttpClient client, ISessionService session)
             if (response.IsSuccessStatusCode) return response;
 
             var status = (int)response.StatusCode;
-            var message = await ReadErrorMessageAsync(response, ct).ConfigureAwait(false);
-            response.Dispose();
-            throw new ApiException(status, message);
+            using (response)
+                throw new ApiException(status, await ReadErrorMessageAsync(response, ct).ConfigureAwait(false));
         }
     }
 
@@ -107,6 +105,7 @@ public sealed class ApiClient(HttpClient client, ISessionService session)
 
         return response.StatusCode switch
         {
+            >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest => "Укажите конечный адрес API в Api:BaseUrl (проверьте HTTPS и порт).",
             HttpStatusCode.Unauthorized => "Сервер отклонил авторизацию. Проверьте токен и права доступа.",
             HttpStatusCode.Forbidden => "Недостаточно прав для выполнения операции.",
             HttpStatusCode.NotFound => "Запрашиваемый ресурс не найден.",

@@ -18,11 +18,26 @@ public class FakeCatalogService : ICatalogService
         [
             NewProduct(1, "Молоко 1 л"              , 89.90m , GetCategoryName(1) , "Images/TestProducts/milk.png"   , 4.6 , "Пастеризованное, 3,2%."),
             NewProduct(2, "Хлеб бородинский"        , 64m    , GetCategoryName(1) , "Images/TestProducts/bread.png"  , 4.1 , "Ржаной хлеб с кориандром."),
-            NewProduct(3, "Ручка гелевая, синяя"    , 35m    , GetCategoryName(2) , "Images/TestProducts/pen.png"    , 3.8 , "Продаётся упаковкой."),
+            NewProduct(3, "Ручка гелевая, синяя"    , 35m    , GetCategoryName(2) , null    , 3.8 , "Продаётся упаковкой."),
             NewProduct(4, "Тетрадь 96 листов"       , 120m   , GetCategoryName(2) ,  null                            , null, "Клетка, твёрдая обложка."),
             NewProduct(5, "Средство для посуды"     , 249m   , GetCategoryName(3) , "Images/TestProducts/dish.png"   , 4.9 , "Лимон, 900 мл."),
             NewProduct(6, "Стиральный порошок 6 кг" , 899m   , GetCategoryName(3) , "Images/TestProducts/powder.png" , 4.4 , "Снят с продажи админом.")
         ];
+    }
+
+    private readonly Dictionary<int, int> _stock = Enumerable.Range(1, 6).ToDictionary(id => id, _ => 100);
+    private int _nextProductId = 7;
+
+    internal void ValidateStock(int id, int quantity)
+    {
+        if (!_stock.TryGetValue(id, out var stock) || quantity > stock)
+            throw new InvalidOperationException("Недостаточно товара на складе.");
+    }
+
+    internal void Reserve((int ProductId, int Quantity)[] items)
+    {
+        foreach (var item in items) ValidateStock(item.ProductId, item.Quantity);
+        foreach (var item in items) _stock[item.ProductId] -= item.Quantity;
     }
 
     private readonly List<Category> _categories;
@@ -65,7 +80,8 @@ public class FakeCatalogService : ICatalogService
     {
         var category = _categories.FirstOrDefault(c => c.Id == dto.CategoryId) ?? throw new KeyNotFoundException("Категория не найдена.");
         if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price < 0 || dto.Quantity < 0) throw new ArgumentException("Проверьте название, цену и остаток товара.");
-        var id = _products.Count == 0 ? 1 : _products.Max(p => p.Id) + 1;
+        var id = _nextProductId++;
+        _stock[id] = dto.Quantity;
         _products.Add(new ProductDetails(id, dto.Name.Trim(), category.Name, dto.Price, dto.ImagePath, null, dto.Description));
         return id;
     }
@@ -82,6 +98,7 @@ public class FakeCatalogService : ICatalogService
     public void DeleteProduct(int id)
     {
         if (_products.RemoveAll(p => p.Id == id) == 0) throw new KeyNotFoundException("Товар не найден.");
+        _stock.Remove(id);
     }
 
     public void UpdateCategory(Category category)

@@ -1,3 +1,3 @@
-namespace CactiShop.Contracts.Catalog;
+﻿namespace CactiShop.Contracts.Catalog;
 
 public record UploadImageResponseDto(string FileName);

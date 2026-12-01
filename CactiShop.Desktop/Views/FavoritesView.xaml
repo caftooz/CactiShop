@@ -1,7 +1,7 @@
 <UserControl x:Class="CactiShop.Desktop.Views.FavoritesView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Margin="20">
         <TextBlock Text="Избранное" FontSize="26" FontWeight="Bold" Margin="0,0,0,12"/>
-        <TextBlock Text="Список избранного пуст. Добавляйте товары кнопкой ☆ в каталоге." Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"/>
+        <TextBlock Text="Список избранного пуст. Добавляйте товары кнопкой ♡ в каталоге." Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"/>
         <ItemsControl ItemsSource="{Binding Products}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

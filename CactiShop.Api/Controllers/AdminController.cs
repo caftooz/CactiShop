@@ -14,10 +14,12 @@ namespace CactiShop.Api.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminController : ControllerBase
 {
-    private AppDbContext _context;
-    public AdminController(AppDbContext context)
+    private readonly AppDbContext _context;
+    private readonly IWebHostEnvironment _environment;
+    public AdminController(AppDbContext context, IWebHostEnvironment environment)
     {
         _context = context;
+        _environment = environment;
     }
 
     [HttpGet(ApiRoutes.Admin.AllOrders)]
@@ -87,7 +89,7 @@ public class AdminController : ControllerBase
         if (image.Length > 10 * 1024 * 1024)
             return BadRequest(new { message = "Размер изображения не должен превышать 10 МБ." });
 
-        var uploadsFolder = Path.Combine(AppContext.BaseDirectory, "wwwroot", "image");
+        var uploadsFolder = Path.Combine(_environment.WebRootPath, "image");
         Directory.CreateDirectory(uploadsFolder);
         var uniqueFilename = Guid.NewGuid().ToString("N") + extension;
         var filepath = Path.Combine(uploadsFolder, uniqueFilename);

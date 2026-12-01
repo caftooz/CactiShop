@@ -93,6 +93,11 @@ public partial class UniversalEditWindow : Window
 
     private async Task ExecuteAsync(Func<object, Task> action)
     {
+        if (FieldsContainer.Children.OfType<FrameworkElement>().Any(Validation.GetHasError))
+        {
+            MessageBox.Show(this, "Проверьте значения полей.", "Ошибка ввода");
+            return;
+        }
         SaveButton.IsEnabled = DeleteButton.IsEnabled = false;
         try
         {

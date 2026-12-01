@@ -6,71 +6,33 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CactiShop.Desktop.ViewModels;
 
-public partial class ProductSummaryViewModel : ObservableObject, IAsyncDisposable
+public partial class ProductSummaryViewModel : ProductActionsViewModel
 {
-    private ProductSummary _model;
-    private INavigationService _navService;
-    private IImageService _imageService;
-    private ICartService _cartService;
-    private IFavoriteService _favoriteService;
+    private readonly INavigationService _navigation;
+    private readonly IImageService _images;
+    private readonly ProductSummary _model;
 
-    private int _oldQuantity;
-
-    public ProductSummaryViewModel(ProductSummary model, INavigationService navService, IImageService imageService, ICartService cartService, IFavoriteService favoriteService)
+    public ProductSummaryViewModel(ProductSummary model, int quantity, INavigationService navigation,
+        IImageService images, ICartService cart, IFavoriteService favorites, ISessionService session,
+        IDialogService dialogs) : base(cart, favorites, session, dialogs)
     {
+        _navigation = navigation;
+        _images = images;
         _model = model;
-        _navService = navService;
-        _imageService = imageService;
-        _cartService = cartService;
-        _favoriteService = favoriteService;
+        ProductId = model.Id;
+        Quantity = quantity;
     }
 
-    public async Task LoadDataAsync()
-    {
-        await LoadImageAsync();
-        await LoadQuantityAsync();
-    }
-
-    public bool HasInCart => Quantity > 0;
-    public bool IsFavorite => _favoriteService.Contains(_model.Id);
-
-    public int ProductId => _model.Id;
     public string Name => _model.Name;
     public string CategoryName => _model.CategoryName;
     public string PriceText => $"{_model.Price:0.00} ₽";
     public string AvgRatingText => _model.AvgRating == null ? "Нет оценок" : $"★ {_model.AvgRating:0.0}";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasInCart))]
-    private int _quantity;
-
-    [ObservableProperty]
     private ImageSource? _image;
-    public async Task LoadImageAsync() => Image = await _imageService.GetImageAsync(_model.ImageUrl);
-    public async Task LoadQuantityAsync() { Quantity = await _cartService.GetProductQuantity(_model.Id); _oldQuantity = Quantity; }
+
+    public async Task LoadImageAsync() => Image = await _images.GetImageAsync(_model.ImageUrl);
 
     [RelayCommand]
-    public void IncreaseQuantity() { if (Quantity < 99) Quantity++; }
-    [RelayCommand]
-    public void DecreaseQuantity() { if (Quantity > 0) Quantity--; }
-
-    [RelayCommand]
-    public void AddToCart() { if (Quantity < 99) Quantity++; }
-
-    [RelayCommand]
-    public void ToggleFavorite() { _favoriteService.Toggle(_model.Id); OnPropertyChanged(nameof(IsFavorite)); }
-
-    [RelayCommand]
-    public Task OpenProductAsync() =>
-        _navService.NavigateToAsync<ProductDetailsViewModel>(_model.Id);
-
-    public async ValueTask DisposeAsync()
-    {
-        if (Quantity == _oldQuantity)
-            return;
-        if (Quantity != await _cartService.GetProductQuantity(_model.Id))
-        {
-            await _cartService.SetProductQuantity(_model.Id, Quantity);
-        }
-    }
+    private Task OpenProductAsync() => _navigation.NavigateToAsync<ProductDetailsViewModel>(ProductId);
 }

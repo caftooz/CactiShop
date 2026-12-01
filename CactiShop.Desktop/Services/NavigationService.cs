@@ -8,7 +8,8 @@ namespace CactiShop.Desktop.Services;
 public partial class NavigationService : ObservableObject, INavigationService
 {
     private readonly IServiceProvider _services;
-    private readonly Stack<PageViewModel> _history = new();
+    private readonly Stack<(PageViewModel Page, object? Parameter)> _history = new();
+    private object? _parameter;
     public bool CanGoBack => _history.Count > 0;
 
     [ObservableProperty]
@@ -29,12 +30,13 @@ public partial class NavigationService : ObservableObject, INavigationService
             if (!await CurrentPage.OnNavigatingFromAsync())
                 return;
 
-            _history.Push(CurrentPage);
+            _history.Push((CurrentPage, _parameter));
         }
 
         if (clearHistory)
             _history.Clear();
 
+        _parameter = parameter;
         CurrentPage = page;
 
         await page.OnNavigatedToAsync(parameter);
@@ -44,8 +46,8 @@ public partial class NavigationService : ObservableObject, INavigationService
     {
         if (!CanGoBack) return;
         if (CurrentPage is not null && !await CurrentPage.OnNavigatingFromAsync()) return;
-        CurrentPage = _history.Pop();
-        if (CurrentPage is not null) await CurrentPage.OnNavigatedToAsync(null);
+        (CurrentPage, _parameter) = _history.Pop();
+        if (CurrentPage is not null) await CurrentPage.OnNavigatedToAsync(_parameter);
     }
 
 }

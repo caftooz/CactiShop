@@ -7,6 +7,9 @@ namespace CactiShop.Desktop.Services.Api;
 
 public sealed class CartService(ApiClient apiClient) : ICartService
 {
+    public async Task<IReadOnlyDictionary<int, int>> GetQuantitiesAsync(CancellationToken ct = default) =>
+        await apiClient.GetAsync<Dictionary<int, int>>(ApiRoutes.Cart.Items, ct);
+
     public async Task<int> GetProductQuantity(int productId, CancellationToken ct = default)
     {
         if (productId <= 0) throw new ArgumentOutOfRangeException(nameof(productId));

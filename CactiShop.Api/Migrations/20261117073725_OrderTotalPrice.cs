@@ -14,12 +14,8 @@ namespace CactiShop.Api.Migrations
                 name: "TotalPrice",
                 table: "Orders");
 
-            migrationBuilder.AddColumn<bool>(
-                name: "IsActive",
-                table: "Products",
-                type: "boolean",
-                nullable: false,
-                defaultValue: false);
+            // Early installations differ in whether the first migration already added IsActive.
+            migrationBuilder.Sql("""ALTER TABLE "Products" ADD COLUMN IF NOT EXISTS "IsActive" boolean NOT NULL DEFAULT TRUE""");
 
             migrationBuilder.AddColumn<int>(
                 name: "ProductId",
@@ -50,10 +46,6 @@ namespace CactiShop.Api.Migrations
             migrationBuilder.DropIndex(
                 name: "IX_Orders_ProductId",
                 table: "Orders");
-
-            migrationBuilder.DropColumn(
-                name: "IsActive",
-                table: "Products");
 
             migrationBuilder.DropColumn(
                 name: "ProductId",
