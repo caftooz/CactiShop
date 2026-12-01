@@ -52,6 +52,7 @@ public partial class CollectionGridView : UserControl
         CollectionDataGrid.AutoGenerateColumns = false;
         CollectionDataGrid.Columns.Clear();
         var first = _collection.FirstOrDefault();
+        if (first is ProductSummary) CollectionDataGrid.MinRowHeight = 104;
         if (first is not null)
         {
             foreach (var property in first.GetType().GetProperties())
@@ -60,8 +61,9 @@ public partial class CollectionGridView : UserControl
                 if (first is ProductSummary && property.Name == nameof(ProductSummary.ImageUrl))
                 {
                     var image = new FrameworkElementFactory(typeof(Image));
-                    image.SetValue(FrameworkElement.WidthProperty, 64.0);
-                    image.SetValue(FrameworkElement.HeightProperty, 48.0);
+                    image.SetValue(FrameworkElement.WidthProperty, 112.0);
+                    image.SetValue(FrameworkElement.HeightProperty, 88.0);
+                    image.SetValue(FrameworkElement.MarginProperty, new Thickness(4));
                     image.SetValue(Image.StretchProperty, Stretch.Uniform);
                     image.AddHandler(LoadedEvent, new RoutedEventHandler(LoadThumbnail));
                     CollectionDataGrid.Columns.Add(new DataGridTemplateColumn

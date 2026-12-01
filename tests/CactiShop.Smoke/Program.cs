@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using CactiShop.Desktop;
 using CactiShop.Desktop.ViewModels;
@@ -25,7 +26,7 @@ internal static class Program
                     await Task.Delay(50, timeout.Token);
 
                 var mainViewModel = (MainViewModel)app.MainWindow.DataContext;
-                CheckCatalogVirtualization(app.MainWindow, Page<CatalogViewModel>(mainViewModel));
+                await CheckCatalogAsync(app.MainWindow, Page<CatalogViewModel>(mainViewModel));
                 await CheckMenuAsync(app.MainWindow, mainViewModel);
                 app.Shutdown(0);
             }
@@ -38,7 +39,7 @@ internal static class Program
         return app.Run();
     }
 
-    private static void CheckCatalogVirtualization(Window window, CatalogViewModel catalog)
+    private static async Task CheckCatalogAsync(Window window, CatalogViewModel catalog)
     {
         var products = catalog.Products;
         catalog.Products = Enumerable.Repeat(products[0], 500).ToArray();
@@ -50,6 +51,25 @@ internal static class Program
             rows.ItemContainerGenerator.ContainerFromIndex(rows.Items.Count - 1) is not null)
             throw new InvalidOperationException("The catalog must only render rows near the viewport.");
 
+        var scroll = Descendants(rows).OfType<SmoothScrollViewer>().Single();
+        if (VirtualizingPanel.GetScrollUnit(rows) != ScrollUnit.Pixel || scroll.ScrollableHeight <= 0)
+            throw new InvalidOperationException("The catalog must allow pixel scrolling.");
+
+        var lines = SystemParameters.WheelScrollLines;
+        if (lines != 0)
+        {
+            var distance = lines < 0 ? scroll.ViewportHeight : 24d * lines;
+            var expected = Math.Min(distance, scroll.ScrollableHeight);
+            scroll.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120)
+            {
+                RoutedEvent = UIElement.PreviewMouseWheelEvent
+            });
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (Math.Abs(scroll.VerticalOffset - expected) > 1)
+                await Task.Delay(20, timeout.Token);
+        }
+
+        scroll.ScrollToTop();
         catalog.Products = products;
     }
 
@@ -154,6 +174,13 @@ internal static class Program
         if (Page<ProfileViewModel>(main).Login != "admin") throw new InvalidOperationException("Profile");
         await main.OpenAdminCommand.ExecuteAsync(null);
         if (Page<AdminViewModel>(main).TabControl.Items.Count == 0) throw new InvalidOperationException("Admin tabs");
+        window.UpdateLayout();
+        var admin = Descendants(window).OfType<AdminView>().Single();
+        var productGrid = Descendants(admin).OfType<DataGrid>().Single();
+        var productRow = Descendants(productGrid).OfType<DataGridRow>().First();
+        var thumbnail = Descendants(productRow).OfType<Image>().First();
+        if (productRow.ActualHeight < 104 || thumbnail.ActualHeight < 88 || thumbnail.Stretch != Stretch.Uniform)
+            throw new InvalidOperationException("The product row must fit the whole thumbnail.");
 
         await main.SignOutCommand.ExecuteAsync(null);
         if (!main.IsGuest || main.NavigationService.CanGoBack) throw new InvalidOperationException("Sign out");

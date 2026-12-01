@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:converters="clr-namespace:CactiShop.Desktop.Converters"
+             xmlns:views="clr-namespace:CactiShop.Desktop.Views"
              xmlns:vm="clr-namespace:CactiShop.Desktop.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:CatalogViewModel}">
@@ -64,7 +65,7 @@
         </StackPanel>
 
         <ItemsControl x:Name="CatalogRows" Grid.Row="2" VirtualizingPanel.IsVirtualizing="True"
-                      VirtualizingPanel.VirtualizationMode="Standard">
+                      VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel">
             <ItemsControl.ItemsSource>
                 <MultiBinding Converter="{StaticResource CatalogRowsConverter}">
                     <Binding Path="Products" />
@@ -73,10 +74,10 @@
             </ItemsControl.ItemsSource>
             <ItemsControl.Template>
                 <ControlTemplate TargetType="ItemsControl">
-                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
+                    <views:SmoothScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
                         <ItemsPresenter />
-                    </ScrollViewer>
+                    </views:SmoothScrollViewer>
                 </ControlTemplate>
             </ItemsControl.Template>
             <ItemsControl.ItemsPanel>
