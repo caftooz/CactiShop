@@ -17,7 +17,7 @@ public class CatalogService(ApiClient _apiClient) : ICatalogService
     public async Task<IReadOnlyList<ProductSummary>> GetCatalogAsync(ProductQuery query, CancellationToken ct = default)
     {
         var dtos = await _apiClient.GetAsync<List<ProductListItemDto>>(ApiRoutes.Catalog.List + BuildQuery(query), ct);
-        return dtos.Select(d => new ProductSummary(d.Id, d.Name, d.CategoryName, d.Price, d.ImageUrl, d.AverageRating)).ToList();
+        return dtos.Select(d => new ProductSummary(d.Id, d.Name, d.CategoryName, d.Price, d.ImageUrl, d.AverageRating, d.StockQuantity)).ToList();
     }
 
     public async Task<ProductDetails> GetProductAsync(int id, CancellationToken ct = default)
@@ -30,7 +30,7 @@ public class CatalogService(ApiClient _apiClient) : ICatalogService
     {
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(f.Query))
-            parts.Add("search=" + Uri.EscapeDataString(f.Query.Trim()));
+            parts.Add("query=" + Uri.EscapeDataString(f.Query.Trim()));
         if (f.CategoryId is { } c)
             parts.Add("categoryId=" + c);
         if (f.MinPrice is { } min)

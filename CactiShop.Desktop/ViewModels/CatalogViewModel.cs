@@ -11,11 +11,13 @@ namespace CactiShop.Desktop.ViewModels;
 
 public partial class CatalogViewModel(
     ICatalogService _catalogService,
-    ProductSummaryViewModelFactory _factory
+    ICartService cart, ISessionService session, ProductSummaryViewModelFactory _factory
     ) : PageViewModel
 {
     private static readonly Category AllCategories = new(0, "Все категории");
-    public ObservableCollection<ProductSummaryViewModel> Products { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private IReadOnlyList<ProductSummaryViewModel> _products = [];
     public ObservableCollection<Category> Categories { get; } = [];
 
     [ObservableProperty]
@@ -38,23 +40,19 @@ public partial class CatalogViewModel(
 
     public override Task OnNavigatedToAsync(object? parameter) => RunAsync(async () =>
     {
-        var categories = await _catalogService.GetCategoriesAsync();
+        var selectedId = SelectedCategory?.Id;
+        var categoriesTask = _catalogService.GetCategoriesAsync();
+        await Task.WhenAll(categoriesTask, LoadProductsAsync());
+
         Categories.Clear();
         Categories.Add(AllCategories);
-        if (categories is not null)
-            foreach (var c in categories) Categories.Add(c);
-        SelectedCategory = AllCategories;
-
-        await LoadProductsAsync();
+        foreach (var category in await categoriesTask) Categories.Add(category);
+        SelectedCategory = Categories.FirstOrDefault(category => category.Id == selectedId) ?? AllCategories;
     });
 
     public override async Task<bool> OnNavigatingFromAsync()
     {
-        List<Task> tasks = new();
-        foreach (var p in Products)
-            tasks.Add(p.DisposeAsync().AsTask());
-
-        await Task.WhenAll(tasks);
+        await Task.WhenAll(Products.Select(product => product.OnNavigatingFromAsync()));
         return true;
     }
 
@@ -85,19 +83,16 @@ public partial class CatalogViewModel(
             MinPrice: min,
             MaxPrice: max);
 
-        var items = await _catalogService.GetCatalogAsync(query);
+        await OnNavigatingFromAsync();
+        var catalogTask = _catalogService.GetCatalogAsync(query);
+        var cartTask = session.IsLoggedIn ? cart.GetQuantitiesAsync()
+            : Task.FromResult<IReadOnlyDictionary<int, int>>(new Dictionary<int, int>());
+        await Task.WhenAll(catalogTask, cartTask);
+        var items = await catalogTask;
 
-        Products.Clear();
-
-        List<Task> tasks = new();
-        foreach (var p in items)
-        {
-            var pvm = _factory.Create(p);
-            Products.Add(pvm);
-            tasks.Add(pvm.LoadDataAsync());
-        }
-
-        await Task.WhenAll(tasks);
+        var quantities = await cartTask;
+        Products = items.Select(product =>
+            _factory.Create(product, quantities.GetValueOrDefault(product.Id))).ToArray();
 
         IsLoaded = true;
         OnPropertyChanged(nameof(IsEmpty));

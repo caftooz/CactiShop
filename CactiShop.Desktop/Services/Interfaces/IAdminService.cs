@@ -5,23 +5,25 @@ using CactiShop.Desktop.Models;
 
 namespace CactiShop.Desktop.Services.Interfaces;
 
-internal interface IAdminService
+public interface IAdminService
 {
     Task<IReadOnlyList<Order>> GetAllOrdersAsync(CancellationToken ct = default);
     Task<IReadOnlyList<ProductReviewListDto>> GetAllReviewsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<OrderStatusDto>> GetOrderStatusesAsync(CancellationToken ct = default);
 
-    Task<object> UpdateProductAsync(UpdateProductDto dto, CancellationToken ct = default);
-    Task<object> DeleteProductAsync(int id, CancellationToken ct = default);
+    Task CreateProductAsync(CreateProductDto dto, CancellationToken ct = default);
+    Task UpdateProductAsync(UpdateProductDto dto, CancellationToken ct = default);
+    Task DeleteProductAsync(int id, CancellationToken ct = default);
 
-    Task<object> UpdateCategoryAsync(Category category, CancellationToken ct = default);
-    Task<object> DeleteCategoryAsync(int categoryId, CancellationToken ct = default);
+    Task CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default);
+    Task UpdateCategoryAsync(Category category, CancellationToken ct = default);
+    Task DeleteCategoryAsync(int categoryId, CancellationToken ct = default);
 
-    Task<object> UpdateOrderAsync(Order order, CancellationToken ct = default);
-    Task<object> DeleteOrderAsync(int orderId, CancellationToken ct = default);
+    Task UpdateOrderAsync(Order order, CancellationToken ct = default);
+    Task DeleteOrderAsync(int orderId, CancellationToken ct = default);
 
-    Task<object> UpdateOrderPointAsync(OrderPointDto orderPoint, CancellationToken ct = default);
-    Task<object> DeleteOrderPointAsync(int orderPointId, CancellationToken ct = default);
+    Task UpdateOrderPointAsync(OrderPointDto orderPoint, CancellationToken ct = default);
+    Task DeleteOrderPointAsync(int orderPointId, CancellationToken ct = default);
 
-    Task<object> DeleteReviewAsync(int reviewId, CancellationToken ct = default);
+    Task DeleteReviewAsync(int reviewId, CancellationToken ct = default);
 }

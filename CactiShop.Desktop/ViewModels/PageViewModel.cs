@@ -53,6 +53,10 @@ public abstract partial class PageViewModel : ObservableObject
         {
             ErrorMessage = "Сервер не ответил вовремя.";
         }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Не удалось выполнить операцию: {ex.Message}";
+        }
         finally
         {
             IsBusy = false;

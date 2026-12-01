@@ -16,7 +16,7 @@
         <Border DockPanel.Dock="Top" 
                 Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="0,0,0,1" Padding="16, 10">
+                BorderThickness="0,0,0,1" Padding="24,10">
             <DockPanel>
                 
                 <TextBlock DockPanel.Dock="Left" 
@@ -41,8 +41,7 @@
                             Visibility="{Binding IsLoggedIn, Converter={StaticResource BoolToVisibility}}"/>
                 </StackPanel>
 
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center">
+                <WrapPanel VerticalAlignment="Center">
                     <Button Content="Каталог" 
                             Style="{StaticResource GhostButton}"
                             Command="{Binding OpenCatalogCommand}"/>
@@ -54,6 +53,7 @@
                             Style="{StaticResource GhostButton}"
                             Command="{Binding OpenFavoritesCommand}"
                             Visibility="{Binding IsLoggedIn, Converter={StaticResource BoolToVisibility}}"/>
+                    <Button Content="Заказы" Style="{StaticResource GhostButton}" Command="{Binding OpenOrdersCommand}" Visibility="{Binding IsLoggedIn, Converter={StaticResource BoolToVisibility}}"/>
                     <Button Content="Профиль" 
                             Style="{StaticResource GhostButton}"
                             Command="{Binding OpenProfileCommand}"
@@ -62,8 +62,7 @@
                             Style="{StaticResource GhostButton}"
                             Command="{Binding OpenAdminCommand}"
                             Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVisibility}}"/>
-                </StackPanel>
-                
+                </WrapPanel>
             </DockPanel>
         </Border>
 

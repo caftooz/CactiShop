@@ -2,31 +2,22 @@
 
 namespace CactiShop.Desktop.Services;
 
-internal class EditConfig<T> : IEditConfig
+internal sealed class EditConfig<T> : IEditConfig
 {
-    public List<FieldConfig> FieldConfigs { get; set; } = [];
-    public Action<T> OnChange { get; set; } = o => { };
-    public Action<T> OnDelete { get; set; } = o => { };
+    public List<FieldConfig> FieldConfigs { get; }
+    private readonly Func<T, Task> _onChange;
+    private readonly Func<T, Task> _onDelete;
 
-    public EditConfig(List<FieldConfig> fieldConfigs, Action<T> onChange, Action<T> onDelete)
+    public EditConfig(List<FieldConfig> fieldConfigs, Func<T, Task> onChange, Func<T, Task> onDelete)
     {
-        FieldConfigs = fieldConfigs;
-        OnChange = GetChecktypeAction(onChange);
-        OnDelete = GetChecktypeAction(onDelete);
+        FieldConfigs = fieldConfigs ?? throw new ArgumentNullException(nameof(fieldConfigs));
+        _onChange = onChange ?? throw new ArgumentNullException(nameof(onChange));
+        _onDelete = onDelete ?? throw new ArgumentNullException(nameof(onDelete));
     }
 
-    private Action<T> GetChecktypeAction(Action<T> act) => obj =>
-    {
-        if (obj is T) act(obj);
-    };
+    public Task ExecuteChangeAsync(object obj) => obj is T value
+        ? _onChange(value) : Task.FromException(new ArgumentException($"Expected {typeof(T).Name}.", nameof(obj)));
 
-    void IEditConfig.ExecuteChange(object obj)
-    {
-        if (obj is T typedObj) OnChange(typedObj);
-    }
-
-    void IEditConfig.ExecuteDelete(object obj)
-    {
-        if (obj is T typedObj) OnDelete(typedObj);
-    }
+    public Task ExecuteDeleteAsync(object obj) => obj is T value
+        ? _onDelete(value) : Task.FromException(new ArgumentException($"Expected {typeof(T).Name}.", nameof(obj)));
 }

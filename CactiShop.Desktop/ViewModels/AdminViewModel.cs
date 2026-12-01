@@ -16,7 +16,7 @@ namespace CactiShop.Desktop.ViewModels;
 /// <summary>
 /// ViewModel для админ-панели, заполняет свой TabControl табами
 /// </summary>
-internal class AdminViewModel
+public class AdminViewModel : PageViewModel
 {
     private readonly TabControl _tabControl;
     private readonly IImageService _imageService;
@@ -26,7 +26,7 @@ internal class AdminViewModel
 
     public TabControl TabControl => _tabControl;
 
-    internal AdminViewModel(
+    public AdminViewModel(
         IImageService imageService,
         ICatalogService catalogService,
         IOrderService orderService,
@@ -39,7 +39,9 @@ internal class AdminViewModel
         _adminService = adminService;
     }
 
-    public async Task InitializeAsync()
+    public override Task OnNavigatedToAsync(object? parameter) => RunAsync(InitializeAsync);
+
+    private async Task InitializeAsync()
     {
         var categoriesTask = _catalogService.GetCategoriesAsync();
         var orderStatusesTask = _adminService.GetOrderStatusesAsync();
@@ -63,32 +65,32 @@ internal class AdminViewModel
 
         List<FieldConfig> productConfigs = new()
         {
-            new FieldConfig("Id", nameof(ProductDetailsDto.Item.Id), EditType.ReadOnly),
-            new FieldConfig("Название", nameof(ProductDetailsDto.Item.Name), EditType.Text),
-            new FieldConfig("Категория", nameof(ProductDetailsDto.Item.CategoryName), EditType.Array, categories, nameof(CategoryDto.Name)),
-            new FieldConfig("Цена", nameof(ProductDetailsDto.Item.Price), EditType.Number),
-            new FieldConfig("Изображение", nameof(ProductDetailsDto.Item.ImageUrl), EditType.Image),
-            new FieldConfig("Описание", nameof(ProductDetailsDto.Description), EditType.Text)
+            new FieldConfig("Id", nameof(ProductEditModel.Id), EditType.ReadOnly),
+            new FieldConfig("Название", nameof(ProductEditModel.Name), EditType.Text),
+            new FieldConfig("Категория", nameof(ProductEditModel.CategoryName), EditType.Array, categories, nameof(Category.Name)),
+            new FieldConfig("Цена", nameof(ProductEditModel.Price), EditType.Number),
+            new FieldConfig("Изображение", nameof(ProductEditModel.ImageUrl), EditType.Image),
+            new FieldConfig("Описание", nameof(ProductEditModel.Description), EditType.Text)
         };
 
         List<FieldConfig> categoryConfigs = new()
         {
-            new FieldConfig("Id", nameof(Category.Id), EditType.ReadOnly),
-            new FieldConfig("Название", nameof(Category.Name), EditType.Text)
+            new FieldConfig("Id", nameof(CategoryEditModel.Id), EditType.ReadOnly),
+            new FieldConfig("Название", nameof(CategoryEditModel.Name), EditType.Text)
         };
 
         List<FieldConfig> ordersConfigs = new()
         {
-            new FieldConfig("Id", nameof(Order.Id), EditType.ReadOnly),
-            new FieldConfig("Статус", nameof(Order.Status), EditType.Array, orderStatuses, nameof(OrderStatusDto.Name)),
-            new FieldConfig("Пункт", nameof(Order.OrderPoint), EditType.Array, orderPoints, nameof(OrderPointDto.Address)),
-            new FieldConfig("Доставка", nameof(Order.DeliveryAddress), EditType.Text)
+            new FieldConfig("Id", nameof(OrderEditModel.Id), EditType.ReadOnly),
+            new FieldConfig("Статус", nameof(OrderEditModel.Status), EditType.Array, orderStatuses, nameof(OrderStatusDto.Name)),
+            new FieldConfig("Пункт", nameof(OrderEditModel.OrderPoint), EditType.Array, orderPoints, nameof(OrderPointEditModel.Address)),
+            new FieldConfig("Доставка", nameof(OrderEditModel.DeliveryAddress), EditType.Text)
         };
 
         List<FieldConfig> orderPointsConfigs = new()
         {
-            new FieldConfig("Id", nameof(OrderPointDto.Id), EditType.ReadOnly),
-            new FieldConfig("Адрес", nameof(OrderPointDto.Address), EditType.Text)
+            new FieldConfig("Id", nameof(OrderPointEditModel.Id), EditType.ReadOnly),
+            new FieldConfig("Адрес", nameof(OrderPointEditModel.Address), EditType.Text)
         };
 
         List<FieldConfig> productReviewsConfigs = new()
@@ -99,43 +101,86 @@ internal class AdminViewModel
             new FieldConfig("Товар", nameof(ProductReviewListDto.ProductName), EditType.ReadOnly)
         };
 
-        //Вот здесь вместо ProductSummary подгружается UpdateProductDto
         var productEditConfig = new EditConfig<object>(productConfigs,
-            ps => _adminService.UpdateProductAsync(ToUpdateProductDto((ps as ProductDetailsDto)!)),
-            ps => _adminService.DeleteProductAsync((ps as ProductDetailsDto)!.Item.Id));
+            ps => ps is ProductEditModel edit ? _adminService.UpdateProductAsync(ToUpdateProductDto(edit)) : Task.FromException(new ArgumentException("Некорректная модель товара.")),
+            ps => ps is ProductEditModel edit ? _adminService.DeleteProductAsync(edit.Id) : Task.FromException(new ArgumentException("Некорректная модель товара.")));
 
-        var categoryConfig = new EditConfig<Category>(categoryConfigs,
-            c => _adminService.UpdateCategoryAsync(c),
+        var categoryConfig = new EditConfig<CategoryEditModel>(categoryConfigs,
+            c => _adminService.UpdateCategoryAsync(new Category(c.Id, c.Name)),
             c => _adminService.DeleteCategoryAsync(c.Id));
 
-        var orderConfig = new EditConfig<Order>(ordersConfigs,
-            or => _adminService.UpdateOrderAsync(or),
-            or => _adminService.DeleteOrderAsync(or.Id));
+        var orderConfig = new EditConfig<OrderEditModel>(ordersConfigs,
+            edit => _adminService.UpdateOrderAsync(edit.ToOrder()),
+            edit => _adminService.DeleteOrderAsync(edit.Id));
 
-        var orderPointsConfig = new EditConfig<OrderPointDto>(orderPointsConfigs,
-            op => _adminService.UpdateOrderPointAsync(op), op => _adminService.DeleteOrderPointAsync(op.Id));
+        var orderPointsConfig = new EditConfig<OrderPointEditModel>(orderPointsConfigs,
+            point => _adminService.UpdateOrderPointAsync(new OrderPointDto(point.Id, point.Address)),
+            point => _adminService.DeleteOrderPointAsync(point.Id));
 
         var productReviewsConfig = new EditConfig<ProductReviewListDto>(productReviewsConfigs,
-            _ => MessageBox.Show("Отзыв можно только удалить"), pr => _adminService.DeleteReviewAsync(pr.Id));
+            _ => Task.CompletedTask, pr => _adminService.DeleteReviewAsync(pr.Id));
 
-        //Костылек
-        Action<object> onProductEdit = async ps =>
+        var selectedTab = _tabControl.SelectedIndex;
+        _tabControl.Items.Clear();
+        _tabControl.Items.Add(CreateTab("Товары", productsData, productEditConfig, item => OpenProductEditorAsync((ProductSummary)item, productEditConfig), async () =>
         {
-            await _catalogService.GetProductAsync((ps as ProductSummary)!.Id);
-        };
-
-        _tabControl.Items.Add(CreateTab("Товары", productsData, productEditConfig, onProductEdit));
-        _tabControl.Items.Add(CreateTab("Категории", categories, categoryConfig));
-        _tabControl.Items.Add(CreateTab("Заказы", ordersData, orderConfig));
-        _tabControl.Items.Add(CreateTab("Пункты выдачи", orderPoints, orderPointsConfig));
+            var model = new ProductEditModel { CategoryName = categories.FirstOrDefault()?.Name ?? string.Empty, Price = 0, Description = string.Empty };
+            var createConfig = new EditConfig<object>(productConfigs,
+                item => item is ProductEditModel edit ? _adminService.CreateProductAsync(ToCreateProductDto(edit, categories)) : Task.FromException(new ArgumentException("Некорректная модель товара.")),
+                _ => Task.CompletedTask);
+            if (new UniversalEditWindow(model, createConfig, _imageService, isNew: true).ShowDialog() == true)
+                await InitializeAsync();
+        }));
+        _tabControl.Items.Add(CreateTab("Категории", categories, categoryConfig,
+            item => Task.FromResult(new UniversalEditWindow(new CategoryEditModel((Category)item), categoryConfig, _imageService).ShowDialog() == true),
+            async () =>
+            {
+                var createConfig = new EditConfig<CategoryEditModel>(
+                    categoryConfigs.Where(field => field.EditType != EditType.ReadOnly).ToList(),
+                    category => _adminService.CreateCategoryAsync(new CreateCategoryDto(category.Name)),
+                    _ => Task.CompletedTask);
+                if (new UniversalEditWindow(new CategoryEditModel(), createConfig, _imageService, isNew: true).ShowDialog() == true)
+                    await InitializeAsync();
+            }));
+        _tabControl.Items.Add(CreateTab("Заказы", ordersData, orderConfig, item =>
+        {
+            return Task.FromResult(new UniversalEditWindow(new OrderEditModel((Order)item), orderConfig, _imageService).ShowDialog() == true);
+        }));
+        _tabControl.Items.Add(CreateTab("Пункты выдачи", orderPoints, orderPointsConfig, item =>
+        {
+            return Task.FromResult(new UniversalEditWindow(new OrderPointEditModel((OrderPointDto)item), orderPointsConfig, _imageService).ShowDialog() == true);
+        }));
         _tabControl.Items.Add(CreateTab("Отзывы", reviewsData, productReviewsConfig));
+        _tabControl.SelectedIndex = Math.Max(0, selectedTab);
     }
 
-    private TabItem CreateTab(string name, IEnumerable<object> collection, IEditConfig config, Action<object>? onEdit = null)
+    private async Task<bool> OpenProductEditorAsync(ProductSummary summary, IEditConfig config)
     {
-        onEdit ??= o => new UniversalEditWindow(o, config, _imageService).ShowDialog();
+        try
+        {
+            var details = await _catalogService.GetProductAsync(summary.Id);
+            var editModel = new ProductEditModel
+            {
+                Id = details.Id,
+                Name = details.Name,
+                CategoryName = details.CategoryName,
+                Price = details.Price,
+                ImageUrl = details.ImageUrl,
+                Description = details.Description
+            };
+            return new UniversalEditWindow(editModel, config, _imageService).ShowDialog() == true;
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); return false; }
+    }
 
-        var collectionGrid = new CollectionGridView(collection, onEdit);
+    private TabItem CreateTab(string name, IEnumerable<object> collection, IEditConfig config, Func<object, Task<bool>>? onEdit = null, Func<Task>? onAdd = null)
+    {
+        onEdit ??= o => Task.FromResult(new UniversalEditWindow(o, config, _imageService).ShowDialog() == true);
+
+        var collectionGrid = new CollectionGridView(collection, async item =>
+        {
+            if (await onEdit(item)) await InitializeAsync();
+        }, onAdd, _imageService);
 
         return new TabItem
         {
@@ -144,13 +189,51 @@ internal class AdminViewModel
         };
     }
 
-    private UpdateProductDto ToUpdateProductDto(ProductDetailsDto dto) =>
-        new UpdateProductDto(
-            dto.Item.Id,
-            dto.Item.Name,
-            dto.Item.CategoryName,
-            dto.Item.Price,
-            dto.Item.ImageUrl,
-            dto.Description
-        );
+    private static UpdateProductDto ToUpdateProductDto(ProductEditModel model) =>
+        new(model.Id, model.Name, model.CategoryName, model.Price, model.ImageUrl, model.Description);
+
+    private static CreateProductDto ToCreateProductDto(ProductEditModel model, IReadOnlyList<Category> categories)
+    {
+        var category = categories.FirstOrDefault(c => c.Name == model.CategoryName)
+            ?? throw new InvalidOperationException("Выберите существующую категорию.");
+        if (string.IsNullOrWhiteSpace(model.Name) || model.Price < 0)
+            throw new InvalidOperationException("Название обязательно, цена не может быть отрицательной.");
+        return new CreateProductDto(model.Name.Trim(), category.Id, model.Description, model.Price, 100, model.ImageUrl ?? string.Empty, true);
+    }
+
+    private sealed class CategoryEditModel
+    {
+        public CategoryEditModel() { }
+        public CategoryEditModel(Category category) { Id = category.Id; Name = category.Name; }
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class OrderPointEditModel
+    {
+        public OrderPointEditModel(OrderPointDto point) { Id = point.Id; Address = point.Address; }
+        public int Id { get; set; }
+        public string Address { get; set; } = string.Empty;
+    }
+
+    private sealed class OrderEditModel
+    {
+        private readonly Order _original;
+        public OrderEditModel(Order order) { _original = order; Id = order.Id; Status = order.Status; OrderPoint = order.OrderPoint; DeliveryAddress = order.DeliveryAddress; }
+        public int Id { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string? OrderPoint { get; set; }
+        public string? DeliveryAddress { get; set; }
+        public Order ToOrder() => _original with { Status = Status, OrderPoint = OrderPoint, DeliveryAddress = DeliveryAddress };
+    }
+
+    private sealed class ProductEditModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string CategoryName { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public string? ImageUrl { get; set; }
+        public string Description { get; set; } = string.Empty;
+    }
 }

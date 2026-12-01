@@ -1,6 +1,5 @@
 ﻿using System.Security.Claims;
 using CactiShop.Api.Data;
-using CactiShop.Api.Data.Models;
 using CactiShop.Contracts;
 using CactiShop.Contracts.Cart;
 using Microsoft.AspNetCore.Authorization;
@@ -19,52 +18,63 @@ public class CartController : ControllerBase
         _context = context;
     }
 
+    [HttpGet(ApiRoutes.Cart.Items)]
+    public async Task<ActionResult<Dictionary<int, int>>> GetCart(CancellationToken ct)
+    {
+        var userId = GetUserId();
+        return Ok(await _context.CartItems.Where(item => item.UserId == userId)
+            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity, ct));
+    }
+
+    [HttpGet(ApiRoutes.Cart.ItemById)]
+    public async Task<ActionResult<int>> GetCartProductQuantity(int productId)
+    {
+        if (productId <= 0)
+            return BadRequest(new { message = "Некорректный идентификатор товара" });
+
+        var userId = GetUserId();
+        var quantity = await _context.CartItems
+            .Where(item => item.UserId == userId && item.ProductId == productId)
+            .Select(item => (int?)item.Quantity)
+            .FirstOrDefaultAsync(HttpContext.RequestAborted);
+
+        return Ok(quantity ?? 0);
+    }
+
     [HttpPatch(ApiRoutes.Cart.Items)]
-    public async Task<IActionResult> ChangeProductInCart(QuantityCartDto dto)
+    public async Task<IActionResult> ChangeProductInCart(QuantityCartDto dto, CancellationToken ct)
     {
         if (dto.NewQuantity == 0)
-            return await DeleteCartProduct(dto.ProductId);
+            return await DeleteCartProduct(dto.ProductId, ct);
 
-        if (dto.NewQuantity < 0)
-            return BadRequest(new { message = "Количество товара в корзине не может быть меньше 1" });
+        if (dto.ProductId <= 0 || dto.NewQuantity is < 0 or > 99)
+            return BadRequest(new { message = "Укажите корректный товар и количество от 1 до 99." });
 
         int userId = GetUserId();
-        CartItem? cartItem = await _context.CartItems.FirstOrDefaultAsync(ci => ci.ProductId == dto.ProductId && ci.UserId == userId);
-        if (cartItem != null)
-        {
-            cartItem.Quantity = dto.NewQuantity;
-            await _context.SaveChangesAsync();
-            return Ok();
-        }
-
-        if (!await _context.Users.AnyAsync(u => u.Id == userId))
-            return BadRequest(new { message = "Пользователь не найден" });
-        if (!await _context.Products.AnyAsync(p => p.Id == dto.ProductId))
-            return BadRequest(new { message = "Товар не найден" });
-
-        _context.CartItems.Add(new CartItem
-        {
-            UserId = userId,
-            ProductId = dto.ProductId,
-            Quantity = dto.NewQuantity
-        });
-
-        await _context.SaveChangesAsync();
+        var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == dto.ProductId && p.IsActive, ct);
+        if (product is null) return BadRequest(new { message = "Товар не найден или снят с продажи." });
+        if (dto.NewQuantity > product.Quantity)
+            return BadRequest(new { message = $"Доступно только {product.Quantity} шт." });
+        await _context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "CartItems" ("UserId", "ProductId", "Quantity")
+            VALUES ({userId}, {dto.ProductId}, {dto.NewQuantity})
+            ON CONFLICT ("UserId", "ProductId") DO UPDATE SET "Quantity" = EXCLUDED."Quantity"
+            """, ct);
         return Ok();
     }
 
     [HttpDelete(ApiRoutes.Cart.ItemById)]
-    public async Task<IActionResult> DeleteCartProduct(int id)
+    public async Task<IActionResult> DeleteCartProduct(int productId, CancellationToken ct = default)
     {
         var userId = GetUserId();
 
-        var cartItem = await _context.CartItems.FirstOrDefaultAsync(ci => ci.ProductId == id && ci.UserId == userId);
+        var cartItem = await _context.CartItems.FirstOrDefaultAsync(ci => ci.ProductId == productId && ci.UserId == userId, ct);
 
         if (cartItem == null)
-            return BadRequest(new { message = "Товара нет в корзине" });
+            return NoContent();
 
         _context.CartItems.Remove(cartItem);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(ct);
 
         return NoContent();
     }

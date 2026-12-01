@@ -1,57 +1,103 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
+using CactiShop.Desktop.Models;
+using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Views;
-/// <summary>
-/// UserControl с таблицей из элементов коллекции <paramref name="collection"/>,
-/// <br/>Автоматически помещает колонку "изменить" с кнопкой, при нажатии на которую вызывается <paramref name="onEditButton"/>
-/// </summary>
+
+/// <summary>Data grid for a collection with an edit action.</summary>
 public partial class CollectionGridView : UserControl
 {
-    private IEnumerable<object> _collection;
-    private Action<object> _onEditButton;
-    public CollectionGridView(IEnumerable<object> collection, Action<object> onEditButton)
+    private readonly IEnumerable<object> _collection;
+    private readonly Func<object, Task> _onEditButton;
+    private readonly Func<Task>? _onAdd;
+
+    private readonly IImageService _images;
+
+    public CollectionGridView(IEnumerable<object> collection, Func<object, Task> onEditButton, Func<Task>? onAdd, IImageService images)
     {
         InitializeComponent();
-        _collection = collection;
-        _onEditButton = onEditButton;
-
+        _collection = collection ?? throw new ArgumentNullException(nameof(collection));
+        _onEditButton = onEditButton ?? throw new ArgumentNullException(nameof(onEditButton));
+        _onAdd = onAdd;
+        _images = images;
+        if (_onAdd is not null) AddButton.Visibility = Visibility.Visible;
+        AddButton.Click += async (_, _) =>
+        {
+            if (_onAdd is null) return;
+            AddButton.IsEnabled = false;
+            try { await _onAdd(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
+            finally { AddButton.IsEnabled = true; }
+        };
         BuildDataGrid();
+    }
+
+    private async void LoadThumbnail(object sender, RoutedEventArgs args)
+    {
+        var image = (Image)sender;
+        if (image.DataContext is not ProductSummary product) return;
+
+        image.Source = null;
+        var source = await _images.GetImageAsync(product.ImageUrl);
+        if (ReferenceEquals(image.DataContext, product))
+            image.Source = source;
     }
 
     private void BuildDataGrid()
     {
-        var dataGrid = CollectionDataGrid;
-
-        dataGrid.ItemsSource = _collection;
-        var columns = dataGrid.Columns;
-
-        var properties = typeof(object).GetProperties();
-
-        foreach (var property in properties)
+        CollectionDataGrid.ItemsSource = _collection;
+        CollectionDataGrid.AutoGenerateColumns = false;
+        CollectionDataGrid.Columns.Clear();
+        var first = _collection.FirstOrDefault();
+        if (first is ProductSummary) CollectionDataGrid.MinRowHeight = 104;
+        if (first is not null)
         {
-            var column = new DataGridTextColumn { Header = property.Name, Binding = new Binding(property.Name) };
-            columns.Add(column);
+            foreach (var property in first.GetType().GetProperties())
+            {
+                if (!property.CanRead || property.GetIndexParameters().Length != 0) continue;
+                if (first is ProductSummary && property.Name == nameof(ProductSummary.ImageUrl))
+                {
+                    var image = new FrameworkElementFactory(typeof(Image));
+                    image.SetValue(FrameworkElement.WidthProperty, 112.0);
+                    image.SetValue(FrameworkElement.HeightProperty, 88.0);
+                    image.SetValue(FrameworkElement.MarginProperty, new Thickness(4));
+                    image.SetValue(Image.StretchProperty, Stretch.Uniform);
+                    image.AddHandler(LoadedEvent, new RoutedEventHandler(LoadThumbnail));
+                    CollectionDataGrid.Columns.Add(new DataGridTemplateColumn
+                    {
+                        Header = "Фото",
+                        CellTemplate = new DataTemplate { VisualTree = image }
+                    });
+                    continue;
+                }
+
+                CollectionDataGrid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = property.Name,
+                    Binding = new Binding(property.Name),
+                    IsReadOnly = true
+                });
+            }
         }
 
-        var buttonColumn = new DataGridTemplateColumn { Header = "Действие" };
-        FrameworkElementFactory buttonFactory = new FrameworkElementFactory(typeof(Button));
+        var buttonFactory = new FrameworkElementFactory(typeof(Button));
         buttonFactory.SetValue(Button.ContentProperty, "Изменить");
         buttonFactory.SetValue(Button.MarginProperty, new Thickness(2));
-
-        buttonFactory.AddHandler(Button.ClickEvent, new RoutedEventHandler((sender, e) =>
+        buttonFactory.AddHandler(Button.ClickEvent, new RoutedEventHandler(async (sender, _) =>
         {
-            Button clickedButton = (Button)sender;
-
-            var selectedItem = clickedButton.DataContext;
-
-            _onEditButton?.Invoke(selectedItem);
+            if (sender is not Button button || button.DataContext is not { } item) return;
+            button.IsEnabled = false;
+            try { await _onEditButton(item); }
+            catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error); }
+            finally { button.IsEnabled = true; }
         }));
-
-        DataTemplate cellTemplate = new DataTemplate { VisualTree = buttonFactory };
-        buttonColumn.CellTemplate = cellTemplate;
-
-        dataGrid.Columns.Add(buttonColumn);
+        CollectionDataGrid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "Действие",
+            CellTemplate = new DataTemplate { VisualTree = buttonFactory }
+        });
     }
 }

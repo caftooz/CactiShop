@@ -76,6 +76,8 @@ PR сливается **одним коммитом (squash)**, ветка на 
 
 В `CactiShop.Desktop/appsettings.json` поставьте `"UseFake": true`. Клиент будет работать на тестовых данных. Сервер и база не нужны.
 
+Для проверки используйте тестовые аккаунты `user / user` и `admin / admin`. Корзина, избранное и заказы Fake-режима хранятся в памяти для каждого аккаунта.
+
 ### API и база
 
 Нужен PostgreSQL на вашем компьютере.
@@ -102,6 +104,8 @@ PR сливается **одним коммитом (squash)**, ветка на 
    $env:ASPNETCORE_ENVIRONMENT = "Development"
    dotnet ef database update
    ```
+
+Для подключения WPF установите `Api:UseFake` в `false`. Запустите API с профилем `https` (команда `dotnet run --launch-profile https` из каталога API). Адрес клиента по умолчанию — `https://localhost:7204/`. На Windows для локальной разработки используется доверенный сертификат `dotnet dev-certs https --trust`. Для профиля `http` укажите `http://localhost:5022/`. В режиме Development API применяет миграции при запуске.
 
 ## Нельзя
 
