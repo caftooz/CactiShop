@@ -95,6 +95,9 @@ internal static class Program
 
         await main.SignOutCommand.ExecuteAsync(null);
         if (!main.IsGuest || main.NavigationService.CanGoBack) throw new InvalidOperationException("Sign out");
+        if (main.OpenCartCommand.CanExecute(null) || main.OpenFavoritesCommand.CanExecute(null)
+            || main.OpenOrdersCommand.CanExecute(null) || main.OpenAdminCommand.CanExecute(null))
+            throw new InvalidOperationException("Guest navigation");
         Page<CatalogViewModel>(main);
     }
 

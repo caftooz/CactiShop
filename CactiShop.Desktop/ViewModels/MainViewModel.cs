@@ -21,6 +21,13 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(IsGuest));
             OnPropertyChanged(nameof(IsAdmin));
             OnPropertyChanged(nameof(UserTitle));
+            OpenCartCommand.NotifyCanExecuteChanged();
+            OpenFavoritesCommand.NotifyCanExecuteChanged();
+            OpenProfileCommand.NotifyCanExecuteChanged();
+            OpenOrdersCommand.NotifyCanExecuteChanged();
+            OpenAdminCommand.NotifyCanExecuteChanged();
+            SignInCommand.NotifyCanExecuteChanged();
+            SignOutCommand.NotifyCanExecuteChanged();
         };
     }
 
@@ -35,27 +42,40 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task OpenCatalogAsync() => NavigationService.NavigateToAsync<CatalogViewModel>(clearHistory: true);
 
-    [RelayCommand]
-    private Task OpenCartAsync() => NavigationService.NavigateToAsync<CartViewModel>();
+    [RelayCommand(CanExecute = nameof(IsLoggedIn))]
+    private Task OpenCartAsync() => IsLoggedIn
+        ? NavigationService.NavigateToAsync<CartViewModel>()
+        : Task.CompletedTask;
 
-    [RelayCommand]
-    private Task OpenFavoritesAsync() => NavigationService.NavigateToAsync<FavoritesViewModel>();
+    [RelayCommand(CanExecute = nameof(IsLoggedIn))]
+    private Task OpenFavoritesAsync() => IsLoggedIn
+        ? NavigationService.NavigateToAsync<FavoritesViewModel>()
+        : Task.CompletedTask;
 
-    [RelayCommand]
-    private Task OpenProfileAsync() => NavigationService.NavigateToAsync<ProfileViewModel>();
+    [RelayCommand(CanExecute = nameof(IsLoggedIn))]
+    private Task OpenProfileAsync() => IsLoggedIn
+        ? NavigationService.NavigateToAsync<ProfileViewModel>()
+        : Task.CompletedTask;
 
-    [RelayCommand]
-    private Task OpenOrdersAsync() => NavigationService.NavigateToAsync<OrderViewModel>();
+    [RelayCommand(CanExecute = nameof(IsLoggedIn))]
+    private Task OpenOrdersAsync() => IsLoggedIn
+        ? NavigationService.NavigateToAsync<OrderViewModel>()
+        : Task.CompletedTask;
 
-    [RelayCommand]
-    private Task OpenAdminAsync() => NavigationService.NavigateToAsync<AdminViewModel>();
+    [RelayCommand(CanExecute = nameof(IsAdmin))]
+    private Task OpenAdminAsync() => IsAdmin
+        ? NavigationService.NavigateToAsync<AdminViewModel>()
+        : Task.CompletedTask;
 
-    [RelayCommand]
-    private Task SignInAsync() => NavigationService.NavigateToAsync<LoginViewModel>();
+    [RelayCommand(CanExecute = nameof(IsGuest))]
+    private Task SignInAsync() => IsGuest
+        ? NavigationService.NavigateToAsync<LoginViewModel>()
+        : Task.CompletedTask;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsLoggedIn))]
     private async Task SignOutAsync()
     {
+        if (!IsLoggedIn) return;
         _authService.Logout();
         await NavigationService.NavigateToAsync<CatalogViewModel>(clearHistory: true);
     }
