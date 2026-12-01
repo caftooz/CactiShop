@@ -26,7 +26,7 @@ internal static class Program
 
                 var mainViewModel = (MainViewModel)app.MainWindow.DataContext;
                 CheckCatalogVirtualization(app.MainWindow, Page<CatalogViewModel>(mainViewModel));
-                await CheckMenuAsync(mainViewModel);
+                await CheckMenuAsync(app.MainWindow, mainViewModel);
                 app.Shutdown(0);
             }
             catch (Exception ex)
@@ -63,7 +63,37 @@ internal static class Program
         }
     }
 
-    private static async Task CheckMenuAsync(MainViewModel main)
+    private static void CheckProductHitAreas<TView>(Window window, bool catalog = false) where TView : UserControl
+    {
+        window.UpdateLayout();
+        var view = Descendants(window).OfType<TView>().Single();
+        var card = Descendants(view).OfType<Button>().First(button => button.Name == "OpenProductCard");
+        var surface = (Grid)card.Parent;
+        var bodyPoint = catalog ? new Point(surface.ActualWidth / 2, 60) : new Point(12, surface.ActualHeight / 2);
+        if (!ReferenceEquals(HitButton(surface, bodyPoint), card))
+            throw new InvalidOperationException($"{typeof(TView).Name}: the card body must open the product.");
+
+        foreach (var action in Descendants(surface).OfType<Button>().Where(button => button != card && button.IsVisible && button.IsEnabled))
+        {
+            var center = action.TranslatePoint(new Point(action.ActualWidth / 2, action.ActualHeight / 2), surface);
+            if (!ReferenceEquals(HitButton(surface, center), action))
+                throw new InvalidOperationException($"{typeof(TView).Name}: a product action was covered by the card.");
+        }
+    }
+
+    private static Button? HitButton(UIElement surface, Point point)
+    {
+        var hit = surface.InputHitTest(point) as DependencyObject;
+        while (hit is not null && hit != surface)
+        {
+            if (hit is Button button) return button;
+            hit = VisualTreeHelper.GetParent(hit);
+        }
+
+        return null;
+    }
+
+    private static async Task CheckMenuAsync(Window window, MainViewModel main)
     {
         UserControl[] views = [new CartView(), new AdminView(), new FavoritesView(), new ProfileView(), new OrdersView()];
         if (views.Any(view => view.Content is null))
@@ -74,11 +104,13 @@ internal static class Program
         login.Login = login.Password = "admin";
         await login.SignInCommand.ExecuteAsync(null);
 
+        CheckProductHitAreas<CatalogView>(window, catalog: true);
         var product = Page<CatalogViewModel>(main).Products.First();
         await product.IncreaseQuantityCommand.ExecuteAsync(null);
         product.ToggleFavoriteCommand.Execute(null);
 
         await main.OpenFavoritesCommand.ExecuteAsync(null);
+        CheckProductHitAreas<FavoritesView>(window);
         var favorite = Page<FavoritesViewModel>(main).Products.Single();
         await favorite.OpenProductCommand.ExecuteAsync(null);
         if (Page<ProductDetailsViewModel>(main).ProductId != product.ProductId)
@@ -87,6 +119,7 @@ internal static class Program
         Page<FavoritesViewModel>(main);
 
         await main.OpenCartCommand.ExecuteAsync(null);
+        CheckProductHitAreas<CartView>(window);
         var cart = Page<CartViewModel>(main);
         var line = cart.Items.Single();
         await cart.OpenProductCommand.ExecuteAsync(line);

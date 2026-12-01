@@ -1,4 +1,4 @@
-<UserControl x:Class="CactiShop.Desktop.Views.CartView"
+﻿<UserControl x:Class="CactiShop.Desktop.Views.CartView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -17,33 +17,32 @@
                         <ItemsControl ItemsSource="{Binding Items}" Grid.IsSharedSizeScope="True">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,4">
-                                        <Grid>
+                                    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0">
+                                        <Grid MinHeight="44">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Price" />
                                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Quantity" />
                                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Total" />
                                             </Grid.ColumnDefinitions>
-                                            <Button Style="{StaticResource ProductLink}"
-                                                    Command="{Binding DataContext.OpenProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}">
-                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                            </Button>
+                                            <Button x:Name="OpenProductCard" Grid.ColumnSpan="4" Style="{StaticResource ProductCardButton}"
+                                                    AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.OpenProductCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock Text="{Binding Name}" Margin="8,0" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                       VerticalAlignment="Center" IsHitTestVisible="False" />
                                             <TextBlock Grid.Column="1" Text="{Binding Price, StringFormat={}{0:N2} ₽/шт.}"
-                                                       VerticalAlignment="Center" Margin="12,0" />
+                                                       VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False" />
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Content="−" Style="{StaticResource GhostButton}" AutomationProperties.Name="Уменьшить количество"
+                                                <Button Content="−" Style="{StaticResource ProductActionButton}" AutomationProperties.Name="Уменьшить количество"
                                                         ToolTip="Уменьшить количество. При одной штуке товар будет удалён."
                                                         Command="{Binding DataContext.DecreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" />
-                                                <TextBlock Text="{Binding Quantity}" Width="32" TextAlignment="Center" VerticalAlignment="Center" />
-                                                <Button Content="+" Style="{StaticResource GhostButton}" AutomationProperties.Name="Увеличить количество"
+                                                <TextBlock Text="{Binding Quantity}" Width="32" TextAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                                <Button Content="+" Style="{StaticResource ProductActionButton}" AutomationProperties.Name="Увеличить количество"
                                                         Command="{Binding DataContext.IncreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="3" Text="{Binding Total, StringFormat={}{0:N2} ₽}"
-                                                       FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                                       FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0" IsHitTestVisible="False" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

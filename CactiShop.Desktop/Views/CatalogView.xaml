@@ -94,37 +94,49 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource ShopPanel}" Width="220" Padding="12" Margin="0,0,12,12">
-                                    <StackPanel>
-                                        <Grid Height="140" Margin="0,0,0,10">
-                                            <Image Source="{Binding Image, TargetNullValue={StaticResource NoImage}, FallbackValue={StaticResource NoImage}}"
-                                                   Stretch="Uniform" Loaded="LoadProductImage"/>
-                                        </Grid>
-                                        <Button Style="{StaticResource ProductLink}" Command="{Binding OpenProductCommand}" Height="44"
-                                                HorizontalAlignment="Stretch">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </Button>
-                                        <TextBlock Text="{Binding CategoryName}" Style="{StaticResource MutedText}" Margin="0,2,0,8"/>
-                                        <Button Content="{Binding FavoriteIcon}" ToolTip="Избранное" AutomationProperties.Name="Избранное" Command="{Binding ToggleFavoriteCommand}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
-                                        <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" VerticalAlignment="Center"
-                                                       Text="{Binding AvgRatingText}"/>
-                                            <TextBlock FontSize="16" FontWeight="Bold" Text="{Binding PriceText}" />
-                                        </DockPanel>
-                                        <Button Content="В корзину" Visibility="{Binding HasInCart, Converter={StaticResource InverseBoolToVisibility}}"
-                                                Command="{Binding IncreaseQuantityCommand}"/>
-                                        <Grid Visibility="{Binding HasInCart, Converter={StaticResource BoolToVisibility}}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Button Grid.Column="0" Content="-" Command="{Binding DecreaseQuantityCommand}"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding Quantity}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            <Button Grid.Column="2" Content="+" Command="{Binding IncreaseQuantityCommand}"/>
-                                        </Grid>
+                                <Border Style="{StaticResource ShopPanel}" Width="220" Padding="0" Margin="0,0,12,12">
+                                    <Grid>
+                                        <Button x:Name="OpenProductCard" Style="{StaticResource ProductCardButton}"
+                                                AutomationProperties.Name="{Binding Name}" Command="{Binding OpenProductCommand}" />
+                                        <StackPanel Margin="12">
+                                            <Grid Height="140" Margin="0,0,0,10" IsHitTestVisible="False">
+                                                <Image Source="{Binding Image, TargetNullValue={StaticResource NoImage}, FallbackValue={StaticResource NoImage}}"
+                                                       Stretch="Uniform" Loaded="LoadProductImage" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding Name}" Height="44" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+                                            <TextBlock Text="{Binding CategoryName}" Style="{StaticResource MutedText}"
+                                                       Margin="0,2,0,8" IsHitTestVisible="False" />
+                                            <DockPanel Margin="0,0,0,8" IsHitTestVisible="False">
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                                                           Text="{Binding AvgRatingText}" />
+                                                <TextBlock FontSize="16" FontWeight="Bold" Text="{Binding PriceText}" />
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="{Binding FavoriteIcon}" ToolTip="Избранное"
+                                                        AutomationProperties.Name="Избранное" Style="{StaticResource ProductActionButton}"
+                                                        Margin="8,0,0,0" Command="{Binding ToggleFavoriteCommand}" />
+                                                <Grid>
+                                                    <Button Content="В корзину" Style="{StaticResource ProductActionButton}"
+                                                            Visibility="{Binding HasInCart, Converter={StaticResource InverseBoolToVisibility}}"
+                                                            Command="{Binding IncreaseQuantityCommand}" />
+                                                    <Grid Visibility="{Binding HasInCart, Converter={StaticResource BoolToVisibility}}">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button Grid.Column="0" Content="−" Style="{StaticResource ProductActionButton}"
+                                                                AutomationProperties.Name="Уменьшить количество" Command="{Binding DecreaseQuantityCommand}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Quantity}" HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center" IsHitTestVisible="False" />
+                                                        <Button Grid.Column="2" Content="+" Style="{StaticResource ProductActionButton}"
+                                                                AutomationProperties.Name="Увеличить количество" Command="{Binding IncreaseQuantityCommand}" />
+                                                    </Grid>
+                                                </Grid>
+                                            </DockPanel>
                                         </StackPanel>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
