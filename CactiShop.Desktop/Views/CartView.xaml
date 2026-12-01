@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="CactiShop.Desktop.Views.CartView"
+<UserControl x:Class="CactiShop.Desktop.Views.CartView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -62,12 +62,12 @@
                         <CheckBox Content="Доставить по адресу" IsChecked="{Binding UseDelivery}" Margin="0,0,0,12"
                                   Visibility="{Binding HasOrderPoints, Converter={StaticResource BoolToVisibility}}" />
                         <StackPanel Visibility="{Binding UseDelivery, Converter={StaticResource InverseBoolToVisibility}}">
-                            <Label Target="{Binding ElementName=PickupPoint}" Content="Пункт выдачи" Padding="0,0,0,4" />
+                            <Label Target="{Binding ElementName=PickupPoint}" Content="Пункт выдачи" Padding="10,0,10,4" />
                             <ComboBox x:Name="PickupPoint" ItemsSource="{Binding OrderPoints}" SelectedItem="{Binding SelectedOrderPoint}"
                                       DisplayMemberPath="Address" />
                         </StackPanel>
                         <StackPanel Visibility="{Binding UseDelivery, Converter={StaticResource BoolToVisibility}}">
-                            <Label Target="{Binding ElementName=Address}" Content="Адрес доставки" Padding="0,0,0,4" />
+                            <Label Target="{Binding ElementName=Address}" Content="Адрес доставки" Padding="10,0,10,4" />
                             <TextBox x:Name="Address" Text="{Binding DeliveryAddress, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>
                         <Button Content="Оформить заказ" Style="{StaticResource PrimaryButton}"
