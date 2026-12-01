@@ -1,7 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using CactiShop.Contracts.Catalog;
 using CactiShop.Desktop.Factories;
-using CactiShop.Desktop.Models;
 using CactiShop.Desktop.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;

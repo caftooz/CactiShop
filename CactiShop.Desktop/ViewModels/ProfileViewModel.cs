@@ -1,5 +1,4 @@
 ﻿using CactiShop.Desktop.Services.Interfaces;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CactiShop.Desktop.ViewModels;
 

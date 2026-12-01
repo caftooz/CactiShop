@@ -1,8 +1,8 @@
 ﻿using System.Security.Claims;
 using CactiShop.Api.Data;
 using CactiShop.Api.Data.Models;
-using CactiShop.Contracts.Orders;
 using CactiShop.Contracts.OrderPoints;
+using CactiShop.Contracts.Orders;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
