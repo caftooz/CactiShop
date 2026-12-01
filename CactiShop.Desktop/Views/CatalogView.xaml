@@ -26,7 +26,7 @@
                 </TextBox>
             </StackPanel>
             <StackPanel Margin="0,0,12,8">
-                <TextBlock Text="Сортировка" Style="{StaticResource FieldLabel}"/>
+                <TextBlock Text="Категория" Style="{StaticResource FieldLabel}"/>
                 <ComboBox Width="180" 
                           ItemsSource="{Binding Categories}" 
                           SelectedItem="{Binding SelectedCategory}"
@@ -59,8 +59,7 @@
                        Margin="0,0,0,12" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
-                      Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibility}}">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <ItemsControl d:ItemsSource="{d:SampleData ItemCount=3}" ItemsSource="{Binding Products}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>

@@ -21,6 +21,13 @@ public abstract partial class ProductActionsViewModel(
         Quantity = session.IsLoggedIn ? await cart.GetProductQuantity(ProductId) : 0;
     }
 
+    public override async Task<bool> OnNavigatingFromAsync()
+    {
+        if (IncreaseQuantityCommand.ExecutionTask is { } increase) await increase;
+        if (DecreaseQuantityCommand.ExecutionTask is { } decrease) await decrease;
+        return true;
+    }
+
     private bool RequireLogin()
     {
         if (session.IsLoggedIn) return true;

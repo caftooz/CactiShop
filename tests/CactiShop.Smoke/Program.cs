@@ -9,7 +9,6 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-        System.Windows.Application.ResourceAssembly = typeof(App).Assembly;
         var app = new App();
         app.InitializeComponent();
         UserControl[] views = [new CartView(), new AdminView(), new FavoritesView(), new ProfileView(), new OrdersView()];

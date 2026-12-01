@@ -48,6 +48,12 @@ public partial class CatalogViewModel(
         await LoadProductsAsync();
     });
 
+    public override async Task<bool> OnNavigatingFromAsync()
+    {
+        await Task.WhenAll(Products.Select(product => product.OnNavigatingFromAsync()));
+        return true;
+    }
+
     [RelayCommand]
     private Task SearchAsync() => RunAsync(LoadProductsAsync);
 
@@ -75,9 +81,14 @@ public partial class CatalogViewModel(
             MinPrice: min,
             MaxPrice: max);
 
-        var items = await _catalogService.GetCatalogAsync(query);
+        await OnNavigatingFromAsync();
+        var catalogTask = _catalogService.GetCatalogAsync(query);
+        var cartTask = session.IsLoggedIn ? cart.GetQuantitiesAsync()
+            : Task.FromResult<IReadOnlyDictionary<int, int>>(new Dictionary<int, int>());
+        await Task.WhenAll(catalogTask, cartTask);
+        var items = await catalogTask;
 
-        var quantities = session.IsLoggedIn ? await cart.GetQuantitiesAsync() : new Dictionary<int, int>();
+        var quantities = await cartTask;
         Products.Clear();
 
         List<Task> tasks = new();
