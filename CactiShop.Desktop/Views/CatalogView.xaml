@@ -8,7 +8,7 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:CatalogViewModel}">
 
-    <Grid Margin="16">
+    <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -69,15 +69,17 @@
 
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Style="{StaticResource CardButton}" Width="220"
-                                Margin="0,0,12,12"
-                                Command="{Binding OpenProductCommand}">
+                        <Border Style="{StaticResource ShopPanel}" Width="220" Padding="12" Margin="0,0,12,12">
                             <StackPanel>
                                 <Grid Height="140" Margin="0,0,0,10">
                                     <Image Source="{Binding Image, TargetNullValue={StaticResource NoImage}, FallbackValue={StaticResource NoImage}}"
                                            Stretch="Uniform"/>
                                 </Grid>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <Button Style="{StaticResource ProductLink}" Command="{Binding OpenProductCommand}" Height="44"
+                                        HorizontalAlignment="Stretch">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Button>
                                 <TextBlock Text="{Binding CategoryName}" Style="{StaticResource MutedText}" Margin="0,2,0,8"/>
                                 <Button Content="{Binding FavoriteIcon}" ToolTip="Избранное" AutomationProperties.Name="Избранное" Command="{Binding ToggleFavoriteCommand}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
                                 <DockPanel>
@@ -102,7 +104,7 @@
                                     <TextBlock Text="Нет в наличии" Foreground="{StaticResource DangerBrush}" FontSize="12" />
                                 </Border>-->
                             </StackPanel>
-                        </Button>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

@@ -6,5 +6,6 @@ public record ProductSummary(
     string CategoryName,
     decimal Price,
     string? ImageUrl,
-    double? AvgRating
+    double? AvgRating,
+    int StockQuantity
 );

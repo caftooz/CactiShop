@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+﻿using System.Windows.Controls;
 using CactiShop.Desktop;
 using CactiShop.Desktop.ViewModels;
 using CactiShop.Desktop.Views;
@@ -50,16 +50,44 @@ internal static class Program
         product.ToggleFavoriteCommand.Execute(null);
 
         await main.OpenFavoritesCommand.ExecuteAsync(null);
-        if (Page<FavoritesViewModel>(main).Products.Single().ProductId != product.ProductId)
-            throw new InvalidOperationException("Favorite was not displayed.");
+        var favorite = Page<FavoritesViewModel>(main).Products.Single();
+        await favorite.OpenProductCommand.ExecuteAsync(null);
+        if (Page<ProductDetailsViewModel>(main).ProductId != product.ProductId)
+            throw new InvalidOperationException("Favorite product link");
+        await Page<ProductDetailsViewModel>(main).GoBackCommand.ExecuteAsync(null);
+        Page<FavoritesViewModel>(main);
 
         await main.OpenCartCommand.ExecuteAsync(null);
         var cart = Page<CartViewModel>(main);
-        if (cart.Items.Single().Quantity != 1) throw new InvalidOperationException("Cart quantity");
+        var line = cart.Items.Single();
+        await cart.OpenProductCommand.ExecuteAsync(line);
+        if (Page<ProductDetailsViewModel>(main).ProductId != product.ProductId)
+            throw new InvalidOperationException("Cart product link");
+        await Page<ProductDetailsViewModel>(main).GoBackCommand.ExecuteAsync(null);
+        cart = Page<CartViewModel>(main);
+        await cart.DecreaseCommand.ExecuteAsync(cart.Items.Single());
+        if (!cart.IsEmpty || cart.CheckoutCommand.CanExecute(null) || cart.ClearCommand.CanExecute(null))
+            throw new InvalidOperationException("Empty cart state");
+
+        await main.OpenCatalogCommand.ExecuteAsync(null);
+        product = Page<CatalogViewModel>(main).Products.First();
+        await product.IncreaseQuantityCommand.ExecuteAsync(null);
+        await main.OpenCartCommand.ExecuteAsync(null);
+        cart = Page<CartViewModel>(main);
+        await cart.IncreaseCommand.ExecuteAsync(cart.Items.Single());
+        line = cart.Items.Single();
+        if (line.Quantity != 2 || cart.Total != 2 * line.Price)
+            throw new InvalidOperationException("Cart quantity and total");
+        cart.UseDelivery = true;
+        if (cart.CheckoutCommand.CanExecute(null))
+            throw new InvalidOperationException("Delivery without an address");
+        cart.UseDelivery = false;
         await cart.CheckoutCommand.ExecuteAsync(null);
 
         await main.OpenOrdersCommand.ExecuteAsync(null);
-        if (Page<OrderViewModel>(main).Orders.Count != 1) throw new InvalidOperationException("Checkout");
+        var ordered = Page<OrderViewModel>(main).Orders.Single().OrderProducts.Single();
+        if (ordered.ProductName != line.Name || ordered.ProductQuantity != 2 || ordered.ProductPrice != line.Price)
+            throw new InvalidOperationException("Order products");
         await main.OpenProfileCommand.ExecuteAsync(null);
         if (Page<ProfileViewModel>(main).Login != "admin") throw new InvalidOperationException("Profile");
         await main.OpenAdminCommand.ExecuteAsync(null);

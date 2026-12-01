@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CactiShop.Desktop.ViewModels;
 
-public partial class FavoritesViewModel(ICatalogService catalog, IFavoriteService favorites, ProductSummaryViewModelFactory factory) : PageViewModel
+public partial class FavoritesViewModel(ICatalogService catalog, IFavoriteService favorites, ProductSummaryViewModelFactory factory, ISessionService session) : PageViewModel
 {
     public ObservableCollection<ProductSummaryViewModel> Products { get; } = [];
     [ObservableProperty] private bool _isLoaded;
@@ -16,10 +16,20 @@ public partial class FavoritesViewModel(ICatalogService catalog, IFavoriteServic
     {
         Products.Clear();
         var ids = favorites.GetIds().ToHashSet();
-        var all = await catalog.GetCatalogAsync(new ProductQuery());
+        var all = ids.Count == 0 ? [] : await catalog.GetCatalogAsync(new ProductQuery());
         var tasks = all.Where(p => ids.Contains(p.Id)).Select(p => factory.Create(p)).ToArray();
         foreach (var item in tasks) Products.Add(item);
         IsLoaded = true; OnPropertyChanged(nameof(IsEmpty));
     });
-    [RelayCommand] private void Remove(ProductSummaryViewModel product) { favorites.Remove(product.ProductId); Products.Remove(product); OnPropertyChanged(nameof(IsEmpty)); }
+    private bool CanRemove(ProductSummaryViewModel? product) =>
+        session.IsLoggedIn && product is not null && Products.Contains(product);
+
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private void Remove(ProductSummaryViewModel? product)
+    {
+        if (!CanRemove(product)) return;
+        favorites.Remove(product!.ProductId);
+        Products.Remove(product);
+        OnPropertyChanged(nameof(IsEmpty));
+    }
 }

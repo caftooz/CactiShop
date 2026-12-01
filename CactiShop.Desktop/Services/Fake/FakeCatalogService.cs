@@ -53,7 +53,7 @@ public class FakeCatalogService : ICatalogService
     {
         await Task.Delay(400, ct); // Имитация задержки
 
-        IEnumerable<ProductSummary> q = _products.Select(p => new ProductSummary(p.Id, p.Name, p.CategoryName, p.Price, p.ImageUrl, p.AvgRating));
+        IEnumerable<ProductSummary> q = _products.Select(p => new ProductSummary(p.Id, p.Name, p.CategoryName, p.Price, p.ImageUrl, p.AvgRating, _stock[p.Id]));
 
         if (!string.IsNullOrWhiteSpace(query.Query))
             q = q.Where(p => p.Name.Contains(query.Query.Trim(), StringComparison.OrdinalIgnoreCase));
