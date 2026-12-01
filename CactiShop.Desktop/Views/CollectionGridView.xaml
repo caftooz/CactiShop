@@ -9,6 +9,6 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <Button x:Name="AddButton" Grid.Row="0" Content="Добавить" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,8"/>
-        <DataGrid Grid.Row="1" x:Name="CollectionDataGrid"/>
+        <DataGrid Grid.Row="1" x:Name="CollectionDataGrid" VirtualizingPanel.VirtualizationMode="Standard"/>
     </Grid>
 </UserControl>

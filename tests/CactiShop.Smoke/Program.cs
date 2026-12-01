@@ -1,4 +1,6 @@
-﻿using System.Windows.Controls;
+﻿using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using CactiShop.Desktop;
 using CactiShop.Desktop.ViewModels;
 using CactiShop.Desktop.Views;
@@ -22,7 +24,9 @@ internal static class Program
                        main.NavigationService.CurrentPage is not CatalogViewModel { IsLoaded: true })
                     await Task.Delay(50, timeout.Token);
 
-                await CheckMenuAsync((MainViewModel)app.MainWindow.DataContext);
+                var mainViewModel = (MainViewModel)app.MainWindow.DataContext;
+                CheckCatalogVirtualization(app.MainWindow, Page<CatalogViewModel>(mainViewModel));
+                await CheckMenuAsync(mainViewModel);
                 app.Shutdown(0);
             }
             catch (Exception ex)
@@ -32,6 +36,31 @@ internal static class Program
             }
         };
         return app.Run();
+    }
+
+    private static void CheckCatalogVirtualization(Window window, CatalogViewModel catalog)
+    {
+        var products = catalog.Products;
+        catalog.Products = Enumerable.Repeat(products[0], 500).ToArray();
+        window.UpdateLayout();
+
+        var view = Descendants(window).OfType<CatalogView>().Single();
+        var rows = (ItemsControl)view.FindName("CatalogRows");
+        if (rows.Items.Count < 20 || rows.ItemContainerGenerator.ContainerFromIndex(0) is null ||
+            rows.ItemContainerGenerator.ContainerFromIndex(rows.Items.Count - 1) is not null)
+            throw new InvalidOperationException("The catalog must only render rows near the viewport.");
+
+        catalog.Products = products;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var descendant in Descendants(child)) yield return descendant;
+        }
     }
 
     private static async Task CheckMenuAsync(MainViewModel main)

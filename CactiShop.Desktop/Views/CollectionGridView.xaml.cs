@@ -1,6 +1,9 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
+using CactiShop.Desktop.Models;
+using CactiShop.Desktop.Services.Interfaces;
 
 namespace CactiShop.Desktop.Views;
 
@@ -11,12 +14,15 @@ public partial class CollectionGridView : UserControl
     private readonly Func<object, Task> _onEditButton;
     private readonly Func<Task>? _onAdd;
 
-    public CollectionGridView(IEnumerable<object> collection, Func<object, Task> onEditButton, Func<Task>? onAdd = null)
+    private readonly IImageService _images;
+
+    public CollectionGridView(IEnumerable<object> collection, Func<object, Task> onEditButton, Func<Task>? onAdd, IImageService images)
     {
         InitializeComponent();
         _collection = collection ?? throw new ArgumentNullException(nameof(collection));
         _onEditButton = onEditButton ?? throw new ArgumentNullException(nameof(onEditButton));
         _onAdd = onAdd;
+        _images = images;
         if (_onAdd is not null) AddButton.Visibility = Visibility.Visible;
         AddButton.Click += async (_, _) =>
         {
@@ -27,6 +33,17 @@ public partial class CollectionGridView : UserControl
             finally { AddButton.IsEnabled = true; }
         };
         BuildDataGrid();
+    }
+
+    private async void LoadThumbnail(object sender, RoutedEventArgs args)
+    {
+        var image = (Image)sender;
+        if (image.DataContext is not ProductSummary product) return;
+
+        image.Source = null;
+        var source = await _images.GetImageAsync(product.ImageUrl);
+        if (ReferenceEquals(image.DataContext, product))
+            image.Source = source;
     }
 
     private void BuildDataGrid()
@@ -40,6 +57,21 @@ public partial class CollectionGridView : UserControl
             foreach (var property in first.GetType().GetProperties())
             {
                 if (!property.CanRead || property.GetIndexParameters().Length != 0) continue;
+                if (first is ProductSummary && property.Name == nameof(ProductSummary.ImageUrl))
+                {
+                    var image = new FrameworkElementFactory(typeof(Image));
+                    image.SetValue(FrameworkElement.WidthProperty, 64.0);
+                    image.SetValue(FrameworkElement.HeightProperty, 48.0);
+                    image.SetValue(Image.StretchProperty, Stretch.Uniform);
+                    image.AddHandler(LoadedEvent, new RoutedEventHandler(LoadThumbnail));
+                    CollectionDataGrid.Columns.Add(new DataGridTemplateColumn
+                    {
+                        Header = "Фото",
+                        CellTemplate = new DataTemplate { VisualTree = image }
+                    });
+                    continue;
+                }
+
                 CollectionDataGrid.Columns.Add(new DataGridTextColumn
                 {
                     Header = property.Name,

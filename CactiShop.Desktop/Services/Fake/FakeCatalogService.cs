@@ -101,6 +101,18 @@ public class FakeCatalogService : ICatalogService
         _stock.Remove(id);
     }
 
+    private int _nextCategoryId = 4;
+
+    internal void AddCategory(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Введите название категории.");
+        name = name.Trim();
+        if (_categories.Any(category => string.Equals(category.Name, name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Категория с таким названием уже существует.");
+
+        _categories.Add(new Category(_nextCategoryId++, name));
+    }
+
     public void UpdateCategory(Category category)
     {
         var index = _categories.FindIndex(c => c.Id == category.Id);

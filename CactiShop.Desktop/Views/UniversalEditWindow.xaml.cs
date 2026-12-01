@@ -70,17 +70,39 @@ public partial class UniversalEditWindow : Window
                 case EditType.Image:
                     hasEditableField = true;
                     var imagePanel = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                    var pathBox = new TextBox { MinWidth = 250 };
-                    pathBox.SetBinding(TextBox.TextProperty, new Binding(field.PropertyName) { Source = _targetObject, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+                    var preview = new Image { Width = 240, Height = 144, HorizontalAlignment = HorizontalAlignment.Left };
+                    preview.SetBinding(TagProperty, new Binding(field.PropertyName)
+                    {
+                        Source = _targetObject,
+                        Mode = BindingMode.TwoWay,
+                        UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+                    });
+                    preview.Loaded += async (_, _) =>
+                    {
+                        var url = preview.Tag as string;
+                        var source = await _imageService.GetImageAsync(url);
+                        if (Equals(preview.Tag, url)) preview.Source = source;
+                    };
                     var choose = new Button { Content = "Загрузить изображение…", Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
                     choose.Click += async (_, _) =>
                     {
                         var file = new Microsoft.Win32.OpenFileDialog { Filter = "Изображения (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp" };
                         if (file.ShowDialog(this) != true) return;
-                        try { pathBox.Text = await _imageService.UploadImageAsync(file.FileName); }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Ошибка загрузки", MessageBoxButton.OK, MessageBoxImage.Error); }
+                        choose.IsEnabled = SaveButton.IsEnabled = DeleteButton.IsEnabled = false;
+                        try
+                        {
+                            var url = await _imageService.UploadImageAsync(file.FileName);
+                            if (!IsLoaded) return;
+                            preview.SetCurrentValue(TagProperty, url);
+                            preview.Source = await _imageService.GetImageAsync(url);
+                        }
+                        catch (Exception ex)
+                        {
+                            if (IsLoaded) MessageBox.Show(this, ex.Message, "Ошибка загрузки", MessageBoxButton.OK, MessageBoxImage.Error);
+                        }
+                        finally { choose.IsEnabled = SaveButton.IsEnabled = DeleteButton.IsEnabled = true; }
                     };
-                    imagePanel.Children.Add(pathBox); imagePanel.Children.Add(choose); editor = imagePanel;
+                    imagePanel.Children.Add(preview); imagePanel.Children.Add(choose); editor = imagePanel;
                     break;
                 default:
                     editor = new TextBlock { Text = "Тип поля не поддерживается", Foreground = System.Windows.Media.Brushes.DarkRed };

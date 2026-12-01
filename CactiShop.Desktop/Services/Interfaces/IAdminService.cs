@@ -15,6 +15,7 @@ public interface IAdminService
     Task UpdateProductAsync(UpdateProductDto dto, CancellationToken ct = default);
     Task DeleteProductAsync(int id, CancellationToken ct = default);
 
+    Task CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default);
     Task UpdateCategoryAsync(Category category, CancellationToken ct = default);
     Task DeleteCategoryAsync(int categoryId, CancellationToken ct = default);
 

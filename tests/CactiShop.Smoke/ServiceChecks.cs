@@ -43,7 +43,21 @@ internal static class ServiceChecks
         await offline.LoginAsync("admin", "admin");
         Check((await orders.GetUserOrdersAsync()).Count == 0, "Order ownership");
         Check(!favorites.Contains(1) && (await cart.GetQuantitiesAsync()).Count == 0, "Account isolation");
-        Check((await new FakeAdminService(catalog, orders).GetAllOrdersAsync()).Single().Id == id, "Admin order list");
+        var admin = new FakeAdminService(catalog, orders);
+        Check((await admin.GetAllOrdersAsync()).Single().Id == id, "Admin order list");
+        await admin.CreateCategoryAsync(new("  Новая категория  "));
+        Check((await catalog.GetCategoriesAsync()).Any(category => category.Name == "Новая категория"), "New category");
+        var duplicateRejected = false;
+        try
+        {
+            await admin.CreateCategoryAsync(new("новая категория"));
+        }
+        catch (InvalidOperationException)
+        {
+            duplicateRejected = true;
+        }
+
+        Check(duplicateRejected, "Duplicate category was accepted");
         offline.Logout();
         await offline.LoginAsync("user", "user");
         Check(favorites.Contains(1) && await cart.GetProductQuantity(2) == 1, "Account switch");

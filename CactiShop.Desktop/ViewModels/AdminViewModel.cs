@@ -120,6 +120,7 @@ public class AdminViewModel : PageViewModel
         var productReviewsConfig = new EditConfig<ProductReviewListDto>(productReviewsConfigs,
             _ => Task.CompletedTask, pr => _adminService.DeleteReviewAsync(pr.Id));
 
+        var selectedTab = _tabControl.SelectedIndex;
         _tabControl.Items.Clear();
         _tabControl.Items.Add(CreateTab("Товары", productsData, productEditConfig, item => OpenProductEditorAsync((ProductSummary)item, productEditConfig), async () =>
         {
@@ -130,10 +131,17 @@ public class AdminViewModel : PageViewModel
             if (new UniversalEditWindow(model, createConfig, _imageService, isNew: true).ShowDialog() == true)
                 await InitializeAsync();
         }));
-        _tabControl.Items.Add(CreateTab("Категории", categories, categoryConfig, item =>
-        {
-            return Task.FromResult(new UniversalEditWindow(new CategoryEditModel((Category)item), categoryConfig, _imageService).ShowDialog() == true);
-        }));
+        _tabControl.Items.Add(CreateTab("Категории", categories, categoryConfig,
+            item => Task.FromResult(new UniversalEditWindow(new CategoryEditModel((Category)item), categoryConfig, _imageService).ShowDialog() == true),
+            async () =>
+            {
+                var createConfig = new EditConfig<CategoryEditModel>(
+                    categoryConfigs.Where(field => field.EditType != EditType.ReadOnly).ToList(),
+                    category => _adminService.CreateCategoryAsync(new CreateCategoryDto(category.Name)),
+                    _ => Task.CompletedTask);
+                if (new UniversalEditWindow(new CategoryEditModel(), createConfig, _imageService, isNew: true).ShowDialog() == true)
+                    await InitializeAsync();
+            }));
         _tabControl.Items.Add(CreateTab("Заказы", ordersData, orderConfig, item =>
         {
             return Task.FromResult(new UniversalEditWindow(new OrderEditModel((Order)item), orderConfig, _imageService).ShowDialog() == true);
@@ -143,6 +151,7 @@ public class AdminViewModel : PageViewModel
             return Task.FromResult(new UniversalEditWindow(new OrderPointEditModel((OrderPointDto)item), orderPointsConfig, _imageService).ShowDialog() == true);
         }));
         _tabControl.Items.Add(CreateTab("Отзывы", reviewsData, productReviewsConfig));
+        _tabControl.SelectedIndex = Math.Max(0, selectedTab);
     }
 
     private async Task<bool> OpenProductEditorAsync(ProductSummary summary, IEditConfig config)
@@ -171,7 +180,7 @@ public class AdminViewModel : PageViewModel
         var collectionGrid = new CollectionGridView(collection, async item =>
         {
             if (await onEdit(item)) await InitializeAsync();
-        }, onAdd);
+        }, onAdd, _imageService);
 
         return new TabItem
         {
@@ -194,6 +203,7 @@ public class AdminViewModel : PageViewModel
 
     private sealed class CategoryEditModel
     {
+        public CategoryEditModel() { }
         public CategoryEditModel(Category category) { Id = category.Id; Name = category.Name; }
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;

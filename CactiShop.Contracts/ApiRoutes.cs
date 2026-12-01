@@ -46,6 +46,7 @@ public static class ApiRoutes
         public const string AllOrderStatuses = "api/admin/order-statuses";
         public const string UpdateProduct = "api/admin/product";
         public const string DeleteProduct = "api/admin/product";
+        public const string CreateCategory = "api/admin/category";
         public const string UpdateCategory = "api/admin/category";
         public const string DeleteCategory = "api/admin/category";
         public const string UpdateOrder = "api/admin/orders";

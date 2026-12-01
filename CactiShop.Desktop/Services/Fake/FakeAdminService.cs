@@ -50,6 +50,13 @@ public sealed class FakeAdminService(FakeCatalogService catalog, FakeOrderServic
         catalog.DeleteProduct(id);
         return Task.CompletedTask;
     }
+    public Task CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        catalog.AddCategory(dto.Name);
+        return Task.CompletedTask;
+    }
+
     public Task UpdateCategoryAsync(Category category, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();

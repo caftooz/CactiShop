@@ -15,7 +15,9 @@ public partial class CatalogViewModel(
     ) : PageViewModel
 {
     private static readonly Category AllCategories = new(0, "Все категории");
-    public ObservableCollection<ProductSummaryViewModel> Products { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    private IReadOnlyList<ProductSummaryViewModel> _products = [];
     public ObservableCollection<Category> Categories { get; } = [];
 
     [ObservableProperty]
@@ -38,14 +40,14 @@ public partial class CatalogViewModel(
 
     public override Task OnNavigatedToAsync(object? parameter) => RunAsync(async () =>
     {
-        var categories = await _catalogService.GetCategoriesAsync();
+        var selectedId = SelectedCategory?.Id;
+        var categoriesTask = _catalogService.GetCategoriesAsync();
+        await Task.WhenAll(categoriesTask, LoadProductsAsync());
+
         Categories.Clear();
         Categories.Add(AllCategories);
-        if (categories is not null)
-            foreach (var c in categories) Categories.Add(c);
-        SelectedCategory = AllCategories;
-
-        await LoadProductsAsync();
+        foreach (var category in await categoriesTask) Categories.Add(category);
+        SelectedCategory = Categories.FirstOrDefault(category => category.Id == selectedId) ?? AllCategories;
     });
 
     public override async Task<bool> OnNavigatingFromAsync()
@@ -89,17 +91,8 @@ public partial class CatalogViewModel(
         var items = await catalogTask;
 
         var quantities = await cartTask;
-        Products.Clear();
-
-        List<Task> tasks = new();
-        foreach (var p in items)
-        {
-            var pvm = _factory.Create(p, quantities.GetValueOrDefault(p.Id));
-            Products.Add(pvm);
-            tasks.Add(pvm.LoadImageAsync());
-        }
-
-        await Task.WhenAll(tasks);
+        Products = items.Select(product =>
+            _factory.Create(product, quantities.GetValueOrDefault(product.Id))).ToArray();
 
         IsLoaded = true;
         OnPropertyChanged(nameof(IsEmpty));

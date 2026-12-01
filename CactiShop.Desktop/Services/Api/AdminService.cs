@@ -38,6 +38,9 @@ public sealed class AdminService(ApiClient apiClient) : IAdminService
         await apiClient.SendAsync(HttpMethod.Delete, ApiRoutes.Admin.DeleteProduct + $"?id={id}", ct: ct);
     }
 
+    public Task CreateCategoryAsync(CreateCategoryDto dto, CancellationToken ct = default) =>
+        apiClient.SendAsync(HttpMethod.Post, ApiRoutes.Admin.CreateCategory, dto, ct);
+
     public async Task UpdateCategoryAsync(Category category, CancellationToken ct = default)
     {
         await apiClient.SendAsync(HttpMethod.Put, ApiRoutes.Admin.UpdateCategory, category, ct);

@@ -129,17 +129,46 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost(ApiRoutes.Admin.CreateCategory)]
+    public async Task<ActionResult<CategoryDto>> CreateCategory(CreateCategoryDto dto, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Name))
+            return BadRequest(new { message = "Введите название категории." });
+
+        var name = dto.Name.Trim();
+        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+        await LockCategoriesAsync(ct);
+        if (await CategoryNameExistsAsync(name, null, ct))
+            return Conflict(new { message = "Категория с таким названием уже существует." });
+
+        var category = new Category { Name = name };
+        _context.Categories.Add(category);
+        await _context.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return Created(ApiRoutes.Categories.List, new CategoryDto(category.Id, category.Name));
+    }
+
+    private Task LockCategoriesAsync(CancellationToken ct) =>
+        _context.Database.ExecuteSqlRawAsync("""LOCK TABLE "Categories" IN SHARE ROW EXCLUSIVE MODE""", ct);
+
+    private Task<bool> CategoryNameExistsAsync(string name, int? exceptId, CancellationToken ct) =>
+        _context.Categories.AnyAsync(category => (exceptId == null || category.Id != exceptId) &&
+            category.Name.ToLower() == name.ToLower(), ct);
+
     [HttpPut(ApiRoutes.Admin.UpdateCategory)]
     public async Task<IActionResult> UpdateCategory(Category category, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(category.Name)) return BadRequest(new { message = "Название категории обязательно." });
-        if (await _context.Categories.AnyAsync(c => c.Id != category.Id && c.Name == category.Name.Trim(), ct))
+        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+        await LockCategoriesAsync(ct);
+        if (await CategoryNameExistsAsync(category.Name.Trim(), category.Id, ct))
             return BadRequest(new { message = "Категория с таким названием уже существует." });
         var existingCategory = await _context.Categories.FindAsync(new object[] { category.Id }, ct);
         if (existingCategory == null) return BadRequest(new { message = "Категория не найдена" });
 
         existingCategory.Name = category.Name.Trim();
         await _context.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return Ok();
     }
 

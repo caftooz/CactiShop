@@ -14,6 +14,7 @@ public abstract class CachedImageService(ILogger logger) : IImageService
 
     private const int DecodeWidth = 480;
 
+    private readonly SemaphoreSlim _imageSlots = new(6);
     private readonly ConcurrentDictionary<string, Lazy<Task<ImageSource>>> _cache = new();
     private static readonly ImageSource NoImage = LoadPlaceholder();
 
@@ -27,6 +28,7 @@ public abstract class CachedImageService(ILogger logger) : IImageService
 
     private async Task<ImageSource> LoadAsync(string url)
     {
+        await _imageSlots.WaitAsync().ConfigureAwait(false);
         try
         {
             var bytes = await ReadBytesAsync(url).ConfigureAwait(false);
@@ -38,6 +40,7 @@ public abstract class CachedImageService(ILogger logger) : IImageService
             _cache.TryRemove(url, out _);
             return NoImage;
         }
+        finally { _imageSlots.Release(); }
     }
 
     private static BitmapSource Decode(byte[] bytes, int? decodeWidth)
