@@ -16,4 +16,4 @@ public record ProductListItemDto(
     string CategoryName,
     string? ImageUrl,
     double? AverageRating,
-    int StockQuantity);
+    int StockQuantity, int UnitsPerPack = 1, bool IsActive = true);

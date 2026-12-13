@@ -8,4 +8,4 @@ public record ProductQuery(
     string? Query = null,
     int? CategoryId = null,
     decimal? MinPrice = null,
-    decimal? MaxPrice = null);
+    decimal? MaxPrice = null, bool IncludeInactive = false);

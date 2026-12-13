@@ -48,7 +48,7 @@ public class Product
     public decimal Price { get; set; }
     public int Quantity { get; set; }
     public string ImagePath { get; set; } = "";
-    public double AvgRate { get; set; }
+    public int UnitsPerPack { get; set; } = 1;
     public bool IsActive { get; set; } = true;
 
     public Category Category { get; set; } = null!;
@@ -96,6 +96,14 @@ public class ProductReview
 
     public Product Product { get; set; } = null!;
     public User User { get; set; } = null!;
+}
+
+public class Favorite
+{
+    public int UserId { get; set; }
+    public int ProductId { get; set; }
+    public User User { get; set; } = null!;
+    public Product Product { get; set; } = null!;
 }
 
 public class CartItem

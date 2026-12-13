@@ -7,5 +7,5 @@ public record CreateProductDto(
     decimal Price,
     int Quantity,
     string ImagePath,
-    bool IsActive
+    bool IsActive, int UnitsPerPack = 1
     );

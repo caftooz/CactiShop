@@ -36,8 +36,8 @@ public class OrdersController : ControllerBase
 
         var orders = await query.ToListAsync(ct);
         orders = descending == true
-            ? orders.OrderByDescending(order => order.Date).ToList()
-            : orders.OrderBy(order => order.Date).ToList();
+            ? orders.OrderByDescending(order => order.Date).ThenByDescending(order => order.Id).ToList()
+            : orders.OrderBy(order => order.Date).ThenBy(order => order.Id).ToList();
         return Ok(orders.Select(ToDto).ToList());
     }
 
@@ -85,6 +85,12 @@ public class OrdersController : ControllerBase
             !await _context.OrderPoints.AnyAsync(point => point.Id == pointId, ct))
             return BadRequest("Пункт выдачи не найден.");
 
+        if (dto.BuyNow && items.Count != 1)
+            return BadRequest("Для быстрой покупки выберите один товар.");
+        var total = items.Sum(item => prices[item.ProductId].Price * item.Quantity);
+        if (!dto.OrderPointId.HasValue && !DeliveryPolicy.AllowsDelivery(total))
+            return BadRequest($"Доставка доступна при сумме больше {DeliveryPolicy.Threshold} ₽.");
+
         foreach (var item in items.OrderBy(item => item.ProductId))
         {
             var changed = await _context.Products
@@ -94,12 +100,13 @@ public class OrdersController : ControllerBase
             if (changed == 0) return Conflict("Остаток изменился. Обновите корзину.");
         }
 
-        await _context.CartItems.Where(item => item.UserId == userId && productIds.Contains(item.ProductId))
+        if (!dto.BuyNow)
+            await _context.CartItems.Where(item => item.UserId == userId && productIds.Contains(item.ProductId))
             .ExecuteDeleteAsync(ct);
         var order = new Order
         {
             OrderPointId = dto.OrderPointId,
-            DeliveryAddress = dto.DeliveryAddress,
+            DeliveryAddress = dto.OrderPointId.HasValue ? null : dto.DeliveryAddress!.Trim(),
             UserId = userId,
             StatusId = 1,
             Date = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -116,21 +123,6 @@ public class OrdersController : ControllerBase
         await transaction.CommitAsync(ct);
         return Ok(order.Id);
     }
-    [HttpPatch("{id:int}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> ChangeOrderStatus(int id, CancellationToken ct)
-    {
-        var order = await _context.Orders.FindAsync(new object[] { id }, ct);
-        if (order == null) { return NotFound(); }
-
-        int sId = order.StatusId;
-
-        order.StatusId = sId == 1 ? 2 : sId == 2 ? 1 : 1;
-
-        await _context.SaveChangesAsync(ct);
-        return Ok();
-    }
-
     private int GetUserId()
     {
         var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);

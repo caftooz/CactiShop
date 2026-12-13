@@ -22,6 +22,7 @@ public class AuthController : ControllerBase
     [HttpPost(ApiRoutes.Auth.Register)]
     public async Task<ActionResult> Register(RegisterRequestDto dto)
     {
+        if (string.IsNullOrWhiteSpace(dto.Login) || string.IsNullOrWhiteSpace(dto.Password)) return BadRequest("Заполните логин и пароль.");
         if (dto.Password != dto.ConfirmPassword) return BadRequest("Пароли не совпадают");
         if (await _context.Users.AnyAsync(u => u.Name == dto.Login))
             return BadRequest("Пользователь с таким именем уже существует!");
@@ -40,7 +41,11 @@ public class AuthController : ControllerBase
         };
 
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        try { await _context.SaveChangesAsync(); }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { ConstraintName: "IX_Users_Name" })
+        {
+            return Conflict("Логин уже занят.");
+        }
         return Ok();
     }
 
@@ -54,6 +59,11 @@ public class AuthController : ControllerBase
 
         if (Encryptor.Verify(dto.Password, user.PasswordHash, user.PasswordSalt))
         {
+            if (Encryptor.NeedsUpgrade(user.PasswordHash))
+            {
+                (user.PasswordHash, user.PasswordSalt) = Encryptor.HashPassword(dto.Password);
+                await _context.SaveChangesAsync();
+            }
             return Ok(new AuthResponseDto(new UserInfoDto(user.Name, RoleService.GetUserRole(user.Role.Name)), tokens.CreateToken(user)));
         }
 
