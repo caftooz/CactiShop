@@ -21,6 +21,9 @@ public static class ApiRoutes
         public const string List = "api/categories";
     }
 
+    public const string Favorites = "api/favorites";
+    public static string Review(int id) => $"{Catalog.ByIdUrl(id)}/reviews";
+
     public static class Cart
     {
         public const string Items = "api/cart";
@@ -31,7 +34,6 @@ public static class ApiRoutes
     public static class Orders
     {
         public const string OrdersUser = "api/orders";
-        public static string OrderById(int orderdId) => $"{OrdersUser}/{orderdId}";
         public const string CreateOrder = "api/orders";
 
         public const string GetOrderPoints = "api/orders/order-points";
@@ -50,7 +52,6 @@ public static class ApiRoutes
         public const string UpdateCategory = "api/admin/category";
         public const string DeleteCategory = "api/admin/category";
         public const string UpdateOrder = "api/admin/orders";
-        public const string DeleteOrder = "api/admin/orders";
         public const string UpdateOrderPoint = "api/admin/order-point";
         public const string DeleteOrderPoint = "api/admin/order-point";
         public const string DeleteReview = "api/admin/reviews";

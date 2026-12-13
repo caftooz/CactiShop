@@ -11,7 +11,7 @@ namespace CactiShop.Desktop.ViewModels;
 
 public partial class CatalogViewModel(
     ICatalogService _catalogService,
-    ICartService cart, ISessionService session, ProductSummaryViewModelFactory _factory
+    IFavoriteService favorites, ICartService cart, ISessionService session, ProductSummaryViewModelFactory _factory
     ) : PageViewModel
 {
     private static readonly Category AllCategories = new(0, "Все категории");
@@ -40,6 +40,7 @@ public partial class CatalogViewModel(
 
     public override Task OnNavigatedToAsync(object? parameter) => RunAsync(async () =>
     {
+        await favorites.RefreshAsync();
         var selectedId = SelectedCategory?.Id;
         var categoriesTask = _catalogService.GetCategoriesAsync();
         await Task.WhenAll(categoriesTask, LoadProductsAsync());

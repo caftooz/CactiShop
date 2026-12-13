@@ -53,7 +53,7 @@ public class AdminViewModel : PageViewModel
         var orderStatuses = await orderStatusesTask;
         var orderPoints = await orderPointsTask;
 
-        var productsDataTask = _catalogService.GetCatalogAsync(new ProductQuery());
+        var productsDataTask = _catalogService.GetCatalogAsync(new ProductQuery(IncludeInactive: true));
         var ordersDataTask = _adminService.GetAllOrdersAsync();
         var reviewsDataTask = _adminService.GetAllReviewsAsync();
 
@@ -69,6 +69,9 @@ public class AdminViewModel : PageViewModel
             new FieldConfig("Название", nameof(ProductEditModel.Name), EditType.Text),
             new FieldConfig("Категория", nameof(ProductEditModel.CategoryName), EditType.Array, categories, nameof(Category.Name)),
             new FieldConfig("Цена", nameof(ProductEditModel.Price), EditType.Number),
+            new FieldConfig("Остаток", nameof(ProductEditModel.Quantity), EditType.Number),
+            new FieldConfig("Штук в упаковке", nameof(ProductEditModel.UnitsPerPack), EditType.Number),
+            new FieldConfig("В продаже", nameof(ProductEditModel.IsActive), EditType.CheckBox),
             new FieldConfig("Изображение", nameof(ProductEditModel.ImageUrl), EditType.Image),
             new FieldConfig("Описание", nameof(ProductEditModel.Description), EditType.Text)
         };
@@ -82,9 +85,10 @@ public class AdminViewModel : PageViewModel
         List<FieldConfig> ordersConfigs = new()
         {
             new FieldConfig("Id", nameof(OrderEditModel.Id), EditType.ReadOnly),
+            new FieldConfig("Состав", nameof(OrderEditModel.Contents), EditType.ReadOnly),
             new FieldConfig("Статус", nameof(OrderEditModel.Status), EditType.Array, orderStatuses, nameof(OrderStatusDto.Name)),
-            new FieldConfig("Пункт", nameof(OrderEditModel.OrderPoint), EditType.Array, orderPoints, nameof(OrderPointEditModel.Address)),
-            new FieldConfig("Доставка", nameof(OrderEditModel.DeliveryAddress), EditType.Text)
+            new FieldConfig("Пункт", nameof(OrderEditModel.OrderPoint), EditType.ReadOnly),
+            new FieldConfig("Доставка", nameof(OrderEditModel.DeliveryAddress), EditType.ReadOnly)
         };
 
         List<FieldConfig> orderPointsConfigs = new()
@@ -111,7 +115,7 @@ public class AdminViewModel : PageViewModel
 
         var orderConfig = new EditConfig<OrderEditModel>(ordersConfigs,
             edit => _adminService.UpdateOrderAsync(edit.ToOrder()),
-            edit => _adminService.DeleteOrderAsync(edit.Id));
+            _ => Task.CompletedTask);
 
         var orderPointsConfig = new EditConfig<OrderPointEditModel>(orderPointsConfigs,
             point => _adminService.UpdateOrderPointAsync(new OrderPointDto(point.Id, point.Address)),
@@ -144,11 +148,16 @@ public class AdminViewModel : PageViewModel
             }));
         _tabControl.Items.Add(CreateTab("Заказы", ordersData, orderConfig, item =>
         {
-            return Task.FromResult(new UniversalEditWindow(new OrderEditModel((Order)item), orderConfig, _imageService).ShowDialog() == true);
+            return Task.FromResult(new UniversalEditWindow(new OrderEditModel((Order)item), orderConfig, _imageService, allowDelete: false).ShowDialog() == true);
         }));
         _tabControl.Items.Add(CreateTab("Пункты выдачи", orderPoints, orderPointsConfig, item =>
         {
             return Task.FromResult(new UniversalEditWindow(new OrderPointEditModel((OrderPointDto)item), orderPointsConfig, _imageService).ShowDialog() == true);
+        }, async () =>
+        {
+            var model = new OrderPointEditModel(new OrderPointDto(0, ""));
+            if (new UniversalEditWindow(model, orderPointsConfig, _imageService, isNew: true).ShowDialog() == true)
+                await InitializeAsync();
         }));
         _tabControl.Items.Add(CreateTab("Отзывы", reviewsData, productReviewsConfig));
         _tabControl.SelectedIndex = Math.Max(0, selectedTab);
@@ -166,6 +175,9 @@ public class AdminViewModel : PageViewModel
                 CategoryName = details.CategoryName,
                 Price = details.Price,
                 ImageUrl = details.ImageUrl,
+                Quantity = details.StockQuantity,
+                UnitsPerPack = details.UnitsPerPack,
+                IsActive = details.IsActive,
                 Description = details.Description
             };
             return new UniversalEditWindow(editModel, config, _imageService).ShowDialog() == true;
@@ -190,7 +202,7 @@ public class AdminViewModel : PageViewModel
     }
 
     private static UpdateProductDto ToUpdateProductDto(ProductEditModel model) =>
-        new(model.Id, model.Name, model.CategoryName, model.Price, model.ImageUrl, model.Description);
+        new(model.Id, model.Name, model.CategoryName, model.Price, model.ImageUrl, model.Description, model.Quantity, model.UnitsPerPack, model.IsActive);
 
     private static CreateProductDto ToCreateProductDto(ProductEditModel model, IReadOnlyList<Category> categories)
     {
@@ -198,7 +210,7 @@ public class AdminViewModel : PageViewModel
             ?? throw new InvalidOperationException("Выберите существующую категорию.");
         if (string.IsNullOrWhiteSpace(model.Name) || model.Price < 0)
             throw new InvalidOperationException("Название обязательно, цена не может быть отрицательной.");
-        return new CreateProductDto(model.Name.Trim(), category.Id, model.Description, model.Price, 100, model.ImageUrl ?? string.Empty, true);
+        return new CreateProductDto(model.Name.Trim(), category.Id, model.Description, model.Price, model.Quantity, model.ImageUrl ?? string.Empty, model.IsActive, model.UnitsPerPack);
     }
 
     private sealed class CategoryEditModel
@@ -221,6 +233,7 @@ public class AdminViewModel : PageViewModel
         private readonly Order _original;
         public OrderEditModel(Order order) { _original = order; Id = order.Id; Status = order.Status; OrderPoint = order.OrderPoint; DeliveryAddress = order.DeliveryAddress; }
         public int Id { get; set; }
+        public string Contents => string.Join(Environment.NewLine, _original.OrderProducts.Select(p => $"{p.ProductName} × {p.ProductQuantity} по {p.ProductPrice:N2} ₽"));
         public string Status { get; set; } = string.Empty;
         public string? OrderPoint { get; set; }
         public string? DeliveryAddress { get; set; }
@@ -232,6 +245,9 @@ public class AdminViewModel : PageViewModel
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public string CategoryName { get; set; } = string.Empty;
+        public int Quantity { get; set; }
+        public int UnitsPerPack { get; set; } = 1;
+        public bool IsActive { get; set; } = true;
         public decimal Price { get; set; }
         public string? ImageUrl { get; set; }
         public string Description { get; set; } = string.Empty;

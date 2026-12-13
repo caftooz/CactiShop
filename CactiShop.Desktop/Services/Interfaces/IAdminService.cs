@@ -20,8 +20,6 @@ public interface IAdminService
     Task DeleteCategoryAsync(int categoryId, CancellationToken ct = default);
 
     Task UpdateOrderAsync(Order order, CancellationToken ct = default);
-    Task DeleteOrderAsync(int orderId, CancellationToken ct = default);
-
     Task UpdateOrderPointAsync(OrderPointDto orderPoint, CancellationToken ct = default);
     Task DeleteOrderPointAsync(int orderPointId, CancellationToken ct = default);
 

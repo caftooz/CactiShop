@@ -1,4 +1,6 @@
-﻿namespace CactiShop.Desktop.Models;
+﻿using CactiShop.Contracts.Catalog;
+
+namespace CactiShop.Desktop.Models;
 
 public record ProductDetails(
     int Id,
@@ -7,5 +9,5 @@ public record ProductDetails(
     decimal Price,
     string? ImageUrl,
     double? AvgRating,
-    string Description
+    string Description, int StockQuantity = 0, int UnitsPerPack = 1, bool IsActive = true, IReadOnlyList<ProductReviewListDto>? Reviews = null
     );

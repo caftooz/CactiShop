@@ -42,7 +42,7 @@ public class AdminController : ControllerBase
         var reviews = await _context.ProductReviews
             .Include(pr => pr.User)
             .Include(pr => pr.Product)
-            .Select(pr => new ProductReviewListDto(pr.Id, pr.Text, pr.User.Name, pr.Product.Name))
+            .Select(pr => new ProductReviewListDto(pr.Id, pr.Text, pr.User.Name, pr.Product.Name, pr.Rate))
             .ToListAsync();
 
         return Ok(reviews);
@@ -58,8 +58,8 @@ public class AdminController : ControllerBase
     [HttpPost(ApiRoutes.Admin.AddProduct)]
     public async Task<IActionResult> AddProduct(CreateProductDto dto, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price < 0 || dto.Quantity < 0)
-            return BadRequest(new { message = "Название обязательно; цена и остаток не могут быть отрицательными." });
+        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price < 0 || dto.UnitsPerPack < 1 || dto.Quantity < 0)
+            return BadRequest(new { message = "Укажите название, неотрицательные цену и остаток, минимум одну штуку в упаковке." });
         if (!await _context.Categories.AnyAsync(c => c.Id == dto.CategoryId, ct))
             return BadRequest(new { message = "Категория не найдена." });
 
@@ -71,6 +71,7 @@ public class AdminController : ControllerBase
             Price = dto.Price,
             Quantity = dto.Quantity,
             ImagePath = dto.ImagePath,
+            UnitsPerPack = dto.UnitsPerPack,
             IsActive = dto.IsActive
         };
         _context.Products.Add(product);
@@ -102,8 +103,8 @@ public class AdminController : ControllerBase
     [HttpPost(ApiRoutes.Admin.UpdateProduct)]
     public async Task<IActionResult> UpdateProduct(UpdateProductDto dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price < 0)
-            return BadRequest(new { message = "Название обязательно; цена не может быть отрицательной." });
+        if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price < 0 || dto.UnitsPerPack < 1 || dto.Quantity < 0)
+            return BadRequest(new { message = "Укажите название, неотрицательные цену и остаток, минимум одну штуку в упаковке." });
         var product = await _context.Products.FindAsync(new object[] { dto.Id }, HttpContext.RequestAborted);
         if (product == null) return BadRequest(new { message = "Продукт не найден" });
         var category = await _context.Categories.FirstOrDefaultAsync(c => c.Name == dto.CategoryName, HttpContext.RequestAborted);
@@ -113,6 +114,11 @@ public class AdminController : ControllerBase
         product.Price = dto.Price;
         product.ImagePath = dto.ImageUrl ?? "";
         product.Description = dto.Description;
+        product.Quantity = dto.Quantity;
+        product.UnitsPerPack = dto.UnitsPerPack;
+        product.IsActive = dto.IsActive;
+        if (!product.IsActive)
+            _context.CartItems.RemoveRange(_context.CartItems.Where(i => i.ProductId == product.Id));
         await _context.SaveChangesAsync();
         return Ok();
     }
@@ -198,33 +204,21 @@ public class AdminController : ControllerBase
         if (status == null) return BadRequest(new { message = "Неизвестный передаваемый статус" });
         existingOrder.Status = status;
 
-        if (order.OrderPoint is null)
-        {
-            existingOrder.OrderPoint = null;
-            existingOrder.OrderPointId = null;
-        }
-        else
-        {
-            var orderPoint = await _context.OrderPoints.FirstOrDefaultAsync(op => op.Address == order.OrderPoint, ct);
-            if (orderPoint == null) return BadRequest(new { message = "Неизвестный пункт выдачи" });
-            existingOrder.OrderPoint = orderPoint;
-        }
-
-        existingOrder.DeliveryAddress = order.DeliveryAddress;
-
         await _context.SaveChangesAsync(ct);
         return Ok();
     }
 
-    [HttpDelete(ApiRoutes.Admin.DeleteOrder)]
-    public async Task<IActionResult> DeleteOrder(int orderId, CancellationToken ct = default)
+    [HttpPost(ApiRoutes.Admin.UpdateOrderPoint)]
+    public async Task<IActionResult> CreateOrderPoint(CreateOrderPointDto dto, CancellationToken ct)
     {
-        var order = await _context.Orders.FindAsync(orderId, ct);
-        if (order == null) return BadRequest(new { message = "Заказ не найден" });
-
-        _context.Remove(order);
+        if (string.IsNullOrWhiteSpace(dto.Address)) return BadRequest("Укажите адрес.");
+        var address = dto.Address.Trim();
+        if (await _context.OrderPoints.AnyAsync(p => p.Address == address, ct))
+            return Conflict("Такой ПВЗ уже есть.");
+        var point = new OrderPoint { Address = address };
+        _context.OrderPoints.Add(point);
         await _context.SaveChangesAsync(ct);
-        return NoContent();
+        return Ok(new OrderPointDto(point.Id, point.Address));
     }
 
     [HttpPut(ApiRoutes.Admin.UpdateOrderPoint)]
@@ -233,7 +227,7 @@ public class AdminController : ControllerBase
         if (string.IsNullOrWhiteSpace(orderPoint.Address)) return BadRequest(new { message = "Адрес пункта обязателен." });
         if (await _context.OrderPoints.AnyAsync(p => p.Id != orderPoint.Id && p.Address == orderPoint.Address.Trim(), ct))
             return BadRequest(new { message = "Пункт выдачи с таким адресом уже существует." });
-        var existingOrderPoint = await _context.OrderPoints.FindAsync(orderPoint.Id, ct);
+        var existingOrderPoint = await _context.OrderPoints.FindAsync(new object[] { orderPoint.Id }, ct);
         if (existingOrderPoint == null) return BadRequest(new { message = "Пункт выдачи не найден" });
 
         existingOrderPoint.Address = orderPoint.Address.Trim();
@@ -257,7 +251,7 @@ public class AdminController : ControllerBase
     [HttpDelete(ApiRoutes.Admin.DeleteReview)]
     public async Task<IActionResult> DeleteReview(int reviewId, CancellationToken ct = default)
     {
-        var review = await _context.ProductReviews.FindAsync(reviewId, ct);
+        var review = await _context.ProductReviews.FindAsync(new object[] { reviewId }, ct);
         if (review == null) return BadRequest(new { message = "Отзыв не найден" });
 
         _context.Remove(review);

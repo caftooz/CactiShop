@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using CactiShop.Contracts.Auth;
@@ -33,7 +33,7 @@ internal static class ServiceChecks
         var favorites = new FavoriteService(session);
         var offline = new FakeAuthService(session);
         await offline.LoginAsync("user", "user");
-        favorites.Toggle(1);
+        await favorites.ToggleAsync(1);
         await cart.SetProductQuantity(1, 2);
         var id = await orders.CreateOrderAsync(new(1, null, [new(1, 2)]));
         Check((await orders.GetUserOrdersAsync()).Single().Id == id, "Order history");

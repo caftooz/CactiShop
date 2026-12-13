@@ -3,6 +3,6 @@
 public record CreateOrderDto(
     int? OrderPointId,
     string? DeliveryAddress,
-    IEnumerable<CreateOrderProductsDto> OrderProducts
+    IEnumerable<CreateOrderProductsDto> OrderProducts, bool BuyNow = false
 );
 

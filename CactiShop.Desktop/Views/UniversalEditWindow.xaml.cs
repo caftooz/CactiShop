@@ -12,15 +12,15 @@ public partial class UniversalEditWindow : Window
     private readonly IEditConfig _config;
     private readonly IImageService _imageService;
 
-    internal UniversalEditWindow(object targetObject, IEditConfig config, IImageService imageService, bool isNew = false)
+    internal UniversalEditWindow(object targetObject, IEditConfig config, IImageService imageService, bool isNew = false, bool allowDelete = true)
     {
         InitializeComponent();
         Owner = Application.Current.MainWindow;
         _targetObject = targetObject ?? throw new ArgumentNullException(nameof(targetObject));
         _config = config ?? throw new ArgumentNullException(nameof(config));
         _imageService = imageService ?? throw new ArgumentNullException(nameof(imageService));
-        Title = isNew ? "Добавление записи" : $"Редактирование: {targetObject.GetType().Name}";
-        if (isNew) DeleteButton.Visibility = Visibility.Collapsed;
+        Title = isNew ? "Добавление записи" : "Редактирование записи";
+        if (isNew || !allowDelete) DeleteButton.Visibility = Visibility.Collapsed;
         BuildFields();
         CancelButton.Click += (_, _) => Close();
         SaveButton.Click += async (_, _) => await ExecuteAsync(_config.ExecuteChangeAsync);
@@ -41,7 +41,7 @@ public partial class UniversalEditWindow : Window
             switch (field.EditType)
             {
                 case EditType.ReadOnly:
-                    editor = new TextBlock { Margin = new Thickness(0, 0, 0, 6) };
+                    editor = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
                     editor.SetBinding(TextBlock.TextProperty, new Binding(field.PropertyName) { Source = _targetObject });
                     break;
                 case EditType.Number:

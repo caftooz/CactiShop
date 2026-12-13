@@ -9,9 +9,6 @@ namespace CactiShop.Desktop.Services.Fake;
 /// <summary>Mutable in-memory administrator backend used by the Fake configuration.</summary>
 public sealed class FakeAdminService(FakeCatalogService catalog, FakeOrderService orders) : IAdminService
 {
-    private readonly List<ProductReviewListDto> _reviews = [
-        new(1, "Хорошее качество, рекомендую.", "demo-user", "Молоко 1 л"),
-        new(2, "Доставили быстро.", "demo-user", "Хлеб бородинский")];
     private readonly List<OrderStatusDto> _statuses = [new(1, "Создан"), new(2, "Собирается"), new(3, "В пути"),
         new(4, "Готов к выдаче"), new(5, "Получен"), new(6, "Отменён")];
 
@@ -23,7 +20,7 @@ public sealed class FakeAdminService(FakeCatalogService catalog, FakeOrderServic
     public Task<IReadOnlyList<ProductReviewListDto>> GetAllReviewsAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<IReadOnlyList<ProductReviewListDto>>(_reviews.ToList());
+        return Task.FromResult<IReadOnlyList<ProductReviewListDto>>(catalog.Reviews.ToList());
     }
     public Task<IReadOnlyList<OrderStatusDto>> GetOrderStatusesAsync(CancellationToken ct = default)
     {
@@ -77,12 +74,6 @@ public sealed class FakeAdminService(FakeCatalogService catalog, FakeOrderServic
         orders.UpdateOrder(order);
         return Task.CompletedTask;
     }
-    public Task DeleteOrderAsync(int orderId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        orders.DeleteOrder(orderId);
-        return Task.CompletedTask;
-    }
     public Task UpdateOrderPointAsync(OrderPointDto point, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -99,7 +90,7 @@ public sealed class FakeAdminService(FakeCatalogService catalog, FakeOrderServic
     public Task DeleteReviewAsync(int reviewId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        if (_reviews.RemoveAll(x => x.Id == reviewId) == 0) throw new KeyNotFoundException("Отзыв не найден.");
+        catalog.RemoveReview(reviewId);
         return Task.CompletedTask;
     }
 

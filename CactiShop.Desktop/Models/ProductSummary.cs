@@ -7,5 +7,5 @@ public record ProductSummary(
     decimal Price,
     string? ImageUrl,
     double? AvgRating,
-    int StockQuantity
+    int StockQuantity, int UnitsPerPack = 1, bool IsActive = true
 );

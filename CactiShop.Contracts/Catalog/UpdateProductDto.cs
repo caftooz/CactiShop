@@ -6,5 +6,5 @@ public record UpdateProductDto(
     string CategoryName,
     decimal Price,
     string? ImageUrl,
-    string Description
+    string Description, int Quantity, int UnitsPerPack, bool IsActive
 );

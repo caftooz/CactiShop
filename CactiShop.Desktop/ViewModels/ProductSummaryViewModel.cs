@@ -20,11 +20,13 @@ public partial class ProductSummaryViewModel : ProductActionsViewModel
         _images = images;
         _model = model;
         ProductId = model.Id;
+        Stock = model.StockQuantity;
         Quantity = quantity;
     }
 
     public string Name => _model.Name;
     public string CategoryName => _model.CategoryName;
+    public string StockText => Stock == 0 ? "Нет в наличии" : $"Остаток: {Stock}";
     public string PriceText => $"{_model.Price:0.00} ₽";
     public string AvgRatingText => _model.AvgRating == null ? "Нет оценок" : $"★ {_model.AvgRating:0.0}";
 

@@ -8,6 +8,5 @@ public interface IOrderService
 {
     Task<IReadOnlyList<Order>> GetUserOrdersAsync(bool? byDescending = null, CancellationToken ct = default);
     Task<IReadOnlyList<OrderPointDto>> GetOrderPointsAsync(CancellationToken ct = default);
-    Task ChangeOrderStatusAsync(int orderId, CancellationToken ct = default);
     Task<int> CreateOrderAsync(CreateOrderDto dto, CancellationToken ct = default);
 }

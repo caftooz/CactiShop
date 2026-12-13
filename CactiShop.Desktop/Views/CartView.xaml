@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Style="{StaticResource ShopPage}">
-            <TextBlock Text="Корзина" Style="{StaticResource ShopPageTitle}" />
+            <TextBlock Text="{Binding Heading}" Style="{StaticResource ShopPageTitle}" />
             <ProgressBar Height="3" Margin="0,0,0,12" IsIndeterminate="True"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap"
@@ -40,6 +40,9 @@
                                                 <Button Content="+" Style="{StaticResource ProductActionButton}" AutomationProperties.Name="Увеличить количество"
                                                         Command="{Binding DataContext.IncreaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" />
+                                                <Button Content="×" ToolTip="Убрать товар" AutomationProperties.Name="Убрать товар" Margin="8,0,0,0"
+                                                        Style="{StaticResource ProductActionButton}" CommandParameter="{Binding}"
+                                                        Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="3" Text="{Binding Total, StringFormat={}{0:N2} ₽}"
                                                        FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,8,0" IsHitTestVisible="False" />
@@ -50,7 +53,7 @@
                         </ItemsControl>
                         <DockPanel Margin="0,12,0,0">
                             <Button DockPanel.Dock="Left" Content="Очистить корзину" Style="{StaticResource GhostButton}"
-                                    Command="{Binding ClearCommand}" />
+                                    Visibility="{Binding IsDirect, Converter={StaticResource InverseBoolToVisibility}}" Command="{Binding ClearCommand}" />
                             <TextBlock Text="{Binding Total, StringFormat='Итого: {0:N2} ₽'}" FontSize="20" FontWeight="SemiBold"
                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </DockPanel>
@@ -59,15 +62,16 @@
                 <Border Style="{StaticResource ShopPanel}">
                     <StackPanel>
                         <TextBlock Text="Получение заказа" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
-                        <CheckBox Content="Доставить по адресу" IsChecked="{Binding UseDelivery}" Margin="0,0,0,12"
+                        <TextBlock Text="{Binding DeliveryHint}" Style="{StaticResource MutedText}" Margin="0,0,0,10"/>
+                        <CheckBox IsEnabled="{Binding CanDeliver}" Content="Доставить по адресу" IsChecked="{Binding UseDelivery}" Margin="0,0,0,12"
                                   Visibility="{Binding HasOrderPoints, Converter={StaticResource BoolToVisibility}}" />
                         <StackPanel Visibility="{Binding UseDelivery, Converter={StaticResource InverseBoolToVisibility}}">
-                            <Label Target="{Binding ElementName=PickupPoint}" Content="Пункт выдачи" Padding="10,0,10,4" />
+                            <Label HorizontalAlignment="Left" BorderThickness="0" Target="{Binding ElementName=PickupPoint}" Content="Пункт выдачи" Padding="10,0,10,4" />
                             <ComboBox x:Name="PickupPoint" ItemsSource="{Binding OrderPoints}" SelectedItem="{Binding SelectedOrderPoint}"
                                       DisplayMemberPath="Address" />
                         </StackPanel>
                         <StackPanel Visibility="{Binding UseDelivery, Converter={StaticResource BoolToVisibility}}">
-                            <Label Target="{Binding ElementName=Address}" Content="Адрес доставки" Padding="10,0,10,4" />
+                            <Label HorizontalAlignment="Left" BorderThickness="0" Target="{Binding ElementName=Address}" Content="Адрес доставки" Padding="10,0,10,4" />
                             <TextBox x:Name="Address" Text="{Binding DeliveryAddress, UpdateSourceTrigger=PropertyChanged}" />
                         </StackPanel>
                         <Button Content="Оформить заказ" Style="{StaticResource PrimaryButton}"

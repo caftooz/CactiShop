@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -13,6 +13,8 @@ internal static class Program
     [STAThread]
     private static int Main()
     {
+        if (Environment.GetEnvironmentVariable("Api__UseFake") is null)
+            Environment.SetEnvironmentVariable("Api__UseFake", "true");
         Task.Run(ServiceChecks.RunAsync).GetAwaiter().GetResult();
         var app = new App();
         app.InitializeComponent();
@@ -37,6 +39,22 @@ internal static class Program
             }
         };
         return app.Run();
+    }
+
+    private static async Task CaptureAsync(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("SHOP_SCREENSHOTS") is not { } directory) return;
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        window.UpdateLayout();
+        var root = (FrameworkElement)window.Content;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+            (int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        System.IO.Directory.CreateDirectory(directory);
+        using var output = System.IO.File.Create(System.IO.Path.Combine(directory, name + ".png"));
+        encoder.Save(output);
     }
 
     private static async Task CheckCatalogAsync(Window window, CatalogViewModel catalog)
@@ -127,8 +145,9 @@ internal static class Program
         CheckProductHitAreas<CatalogView>(window, catalog: true);
         var product = Page<CatalogViewModel>(main).Products.First();
         await product.IncreaseQuantityCommand.ExecuteAsync(null);
-        product.ToggleFavoriteCommand.Execute(null);
+        await product.ToggleFavoriteCommand.ExecuteAsync(null);
 
+        await CaptureAsync(window, "catalog");
         await main.OpenFavoritesCommand.ExecuteAsync(null);
         CheckProductHitAreas<FavoritesView>(window);
         var favorite = Page<FavoritesViewModel>(main).Products.Single();
@@ -170,17 +189,42 @@ internal static class Program
         var ordered = Page<OrderViewModel>(main).Orders.Single().OrderProducts.Single();
         if (ordered.ProductName != line.Name || ordered.ProductQuantity != 2 || ordered.ProductPrice != line.Price)
             throw new InvalidOperationException("Order products");
+        await main.OpenCatalogCommand.ExecuteAsync(null);
+        product = Page<CatalogViewModel>(main).Products.First();
+        await product.IncreaseQuantityCommand.ExecuteAsync(null);
+        await product.OpenProductCommand.ExecuteAsync(null);
+        var details = Page<ProductDetailsViewModel>(main);
+        details.Draft = "Понравилось";
+        details.Rating = 4;
+        await details.SaveReviewCommand.ExecuteAsync(null);
+        if (details.Reviews.Single().Rate != 4) throw new InvalidOperationException("Review");
+        await CaptureAsync(window, "details");
+        await details.BuyNowCommand.ExecuteAsync(null);
+        var direct = Page<CartViewModel>(main);
+        if (!direct.IsDirect || direct.CanDeliver) throw new InvalidOperationException("Direct order");
+        await CaptureAsync(window, "checkout");
+        await direct.CheckoutCommand.ExecuteAsync(null);
+        await main.OpenCartCommand.ExecuteAsync(null);
+        if (Page<CartViewModel>(main).Items.Single().Quantity != 1) throw new InvalidOperationException("Cart preservation");
+        await main.OpenOrdersCommand.ExecuteAsync(null);
+        var history = Page<OrderViewModel>(main);
+        var newest = history.Orders.First().Id;
+        history.SortIndex = 1;
+        if (history.Orders.Count != 2 || history.Orders.Last().Id != newest) throw new InvalidOperationException("Sort");
         await main.OpenProfileCommand.ExecuteAsync(null);
         if (Page<ProfileViewModel>(main).Login != "admin") throw new InvalidOperationException("Profile");
         await main.OpenAdminCommand.ExecuteAsync(null);
         if (Page<AdminViewModel>(main).TabControl.Items.Count == 0) throw new InvalidOperationException("Admin tabs");
         window.UpdateLayout();
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        window.UpdateLayout();
+        await CaptureAsync(window, "admin");
         var admin = Descendants(window).OfType<AdminView>().Single();
         var productGrid = Descendants(admin).OfType<DataGrid>().Single();
         var productRow = Descendants(productGrid).OfType<DataGridRow>().First();
         var thumbnail = Descendants(productRow).OfType<Image>().First();
         if (productRow.ActualHeight < 104 || thumbnail.ActualHeight < 88 || thumbnail.Stretch != Stretch.Uniform)
-            throw new InvalidOperationException("The product row must fit the whole thumbnail.");
+            throw new InvalidOperationException($"The product row must fit the whole thumbnail. Row {productRow.ActualHeight}, image {thumbnail.ActualHeight}, stretch {thumbnail.Stretch}");
 
         await main.SignOutCommand.ExecuteAsync(null);
         if (!main.IsGuest || main.NavigationService.CanGoBack) throw new InvalidOperationException("Sign out");

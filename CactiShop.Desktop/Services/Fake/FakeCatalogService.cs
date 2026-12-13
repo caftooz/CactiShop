@@ -6,8 +6,10 @@ namespace CactiShop.Desktop.Services.Fake;
 
 public class FakeCatalogService : ICatalogService
 {
-    public FakeCatalogService()
+    private readonly ISessionService? _session;
+    public FakeCatalogService(ISessionService? session = null)
     {
+        _session = session;
         _categories =
         [
             new(1, "Продукты"),
@@ -30,7 +32,7 @@ public class FakeCatalogService : ICatalogService
 
     internal void ValidateStock(int id, int quantity)
     {
-        if (!_stock.TryGetValue(id, out var stock) || quantity > stock)
+        if (!_products.Any(p => p.Id == id && p.IsActive) || !_stock.TryGetValue(id, out var stock) || quantity > stock)
             throw new InvalidOperationException("Недостаточно товара на складе.");
     }
 
@@ -53,7 +55,7 @@ public class FakeCatalogService : ICatalogService
     {
         await Task.Delay(400, ct); // Имитация задержки
 
-        IEnumerable<ProductSummary> q = _products.Select(p => new ProductSummary(p.Id, p.Name, p.CategoryName, p.Price, p.ImageUrl, p.AvgRating, _stock[p.Id]));
+        IEnumerable<ProductSummary> q = _products.Where(p => query.IncludeInactive || p.IsActive).Select(p => new ProductSummary(p.Id, p.Name, p.CategoryName, p.Price, p.ImageUrl, p.AvgRating, _stock[p.Id], p.UnitsPerPack, p.IsActive));
 
         if (!string.IsNullOrWhiteSpace(query.Query))
             q = q.Where(p => p.Name.Contains(query.Query.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -72,9 +74,31 @@ public class FakeCatalogService : ICatalogService
     public async Task<ProductDetails> GetProductAsync(int id, CancellationToken ct = default)
     {
         await Task.Delay(200, ct); // Имитация задержки
-        return _products.FirstOrDefault(p => p.Id == id)
+        return _products.Select(p => p with { StockQuantity = _stock[p.Id] }).FirstOrDefault(p => p.Id == id)
             ?? throw new KeyNotFoundException($"Товар с идентификатором {id} не найден.");
     }
+
+    internal IEnumerable<ProductReviewListDto> Reviews => _products.SelectMany(p => p.Reviews ?? []);
+    private int _nextReviewId = 1;
+
+    public Task SaveReviewAsync(int id, ReviewRequest review, CancellationToken ct = default)
+    {
+        var user = _session?.CurrentUser?.Login ?? throw new InvalidOperationException("Войдите в аккаунт.");
+        var product = _products.Single(p => p.Id == id);
+        var reviews = product.Reviews?.Where(r => r.Username != user).ToList() ?? [];
+        reviews.Add(new(_nextReviewId++, review.Body, user, product.Name, review.Rate));
+        ReplaceReviews(product, reviews);
+        return Task.CompletedTask;
+    }
+
+    internal void RemoveReview(int id)
+    {
+        var product = _products.Single(p => p.Reviews?.Any(r => r.Id == id) == true);
+        ReplaceReviews(product, product.Reviews!.Where(r => r.Id != id).ToList());
+    }
+
+    private void ReplaceReviews(ProductDetails product, List<ProductReviewListDto> reviews) =>
+        _products[_products.IndexOf(product)] = product with { Reviews = reviews, AvgRating = reviews.Average(r => (double?)r.Rate) };
 
     public int AddProduct(CreateProductDto dto)
     {
@@ -82,7 +106,7 @@ public class FakeCatalogService : ICatalogService
         if (string.IsNullOrWhiteSpace(dto.Name) || dto.Price < 0 || dto.Quantity < 0) throw new ArgumentException("Проверьте название, цену и остаток товара.");
         var id = _nextProductId++;
         _stock[id] = dto.Quantity;
-        _products.Add(new ProductDetails(id, dto.Name.Trim(), category.Name, dto.Price, dto.ImagePath, null, dto.Description));
+        _products.Add(new ProductDetails(id, dto.Name.Trim(), category.Name, dto.Price, dto.ImagePath, null, dto.Description, dto.Quantity, dto.UnitsPerPack, dto.IsActive));
         return id;
     }
 
@@ -91,14 +115,15 @@ public class FakeCatalogService : ICatalogService
         var index = _products.FindIndex(p => p.Id == dto.Id);
         if (index < 0) throw new KeyNotFoundException("Товар не найден.");
         if (!_categories.Any(c => c.Name == dto.CategoryName)) throw new InvalidOperationException("Категория не найдена.");
+        _stock[dto.Id] = dto.Quantity;
         var old = _products[index];
-        _products[index] = old with { Name = dto.Name.Trim(), CategoryName = dto.CategoryName, Price = dto.Price, ImageUrl = dto.ImageUrl, Description = dto.Description };
+        _products[index] = old with { Name = dto.Name.Trim(), CategoryName = dto.CategoryName, Price = dto.Price, ImageUrl = dto.ImageUrl, Description = dto.Description, UnitsPerPack = dto.UnitsPerPack, IsActive = dto.IsActive };
     }
 
     public void DeleteProduct(int id)
     {
-        if (_products.RemoveAll(p => p.Id == id) == 0) throw new KeyNotFoundException("Товар не найден.");
-        _stock.Remove(id);
+        var index = _products.FindIndex(p => p.Id == id);
+        _products[index] = _products[index] with { IsActive = false };
     }
 
     private int _nextCategoryId = 4;

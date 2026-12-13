@@ -6,8 +6,8 @@ namespace CactiShop.Desktop.Converters;
 
 public sealed class CatalogRowsConverter : IMultiValueConverter
 {
-    // A card takes 220 px plus its 12 px right margin.
-    private const double CardWidth = 232;
+    // A card takes 244 px plus its 12 px right margin.
+    private const double CardWidth = 256;
 
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
