@@ -2,9 +2,15 @@ name: CI
 on:
   pull_request:
     branches: [dev, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: windows-latest          # WPF собирается только на Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -12,5 +18,39 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build CactiShop.slnx -c Release
       - run: dotnet run --project tests/CactiShop.Smoke -c Release
+        env:
+          Api__UseFake: 'true'
       - run: dotnet format CactiShop.slnx --verify-no-changes
         if: github.event.pull_request.user.login != 'dependabot[bot]'
+      - run: dotnet publish CactiShop.Desktop -c Release --no-build -o dist/Desktop
+      - run: dotnet publish CactiShop.Api -c Release --no-build -o dist/Api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CactiShop-Windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build CactiShop.Api -c Release
+      - name: Test migrations, API and persistence
+        env:
+          ConnectionStrings__DefaultConnection: Host=127.0.0.1;Database=shop_ci;Username=postgres;Password=ci-only
+        run: python3 tests/run_api.py
