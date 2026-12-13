@@ -52,7 +52,15 @@ public partial class CollectionGridView : UserControl
         CollectionDataGrid.AutoGenerateColumns = false;
         CollectionDataGrid.Columns.Clear();
         var first = _collection.FirstOrDefault();
-        if (first is ProductSummary) CollectionDataGrid.MinRowHeight = 104;
+        if (first is ProductSummary)
+        {
+            CollectionDataGrid.RowHeight = 112;
+            CollectionDataGrid.MinRowHeight = 112;
+            CollectionDataGrid.RowStyle = new Style(typeof(DataGridRow))
+            {
+                Setters = { new Setter(FrameworkElement.MinHeightProperty, 112d) }
+            };
+        }
         if (first is not null)
         {
             foreach (var property in first.GetType().GetProperties())
@@ -62,7 +70,7 @@ public partial class CollectionGridView : UserControl
                 {
                     var image = new FrameworkElementFactory(typeof(Image));
                     image.SetValue(FrameworkElement.WidthProperty, 112.0);
-                    image.SetValue(FrameworkElement.HeightProperty, 88.0);
+                    image.SetValue(FrameworkElement.HeightProperty, 92.0);
                     image.SetValue(FrameworkElement.MarginProperty, new Thickness(4));
                     image.SetValue(Image.StretchProperty, Stretch.Uniform);
                     image.AddHandler(LoadedEvent, new RoutedEventHandler(LoadThumbnail));
@@ -74,10 +82,50 @@ public partial class CollectionGridView : UserControl
                     continue;
                 }
 
+                if (first is Order && property.Name == nameof(Order.OrderProducts)) continue;
+                if (property.Name == nameof(ProductSummary.IsActive))
+                {
+                    CollectionDataGrid.Columns.Add(new DataGridCheckBoxColumn
+                    {
+                        Header = "В продаже",
+                        Binding = new Binding(property.Name) { Mode = BindingMode.OneWay }
+                    });
+                    continue;
+                }
                 CollectionDataGrid.Columns.Add(new DataGridTextColumn
                 {
-                    Header = property.Name,
-                    Binding = new Binding(property.Name),
+                    Header = property.Name switch
+                    {
+                        "Name" => "Название",
+                        "CategoryName" => "Категория",
+                        "Price" => "Цена, ₽",
+                        "AvgRating" => "Рейтинг",
+                        "StockQuantity" => "Остаток",
+                        "UnitsPerPack" => "В упак.",
+                        "Address" => "Адрес",
+                        "Status" => "Статус",
+                        "OrderPoint" => "ПВЗ",
+                        "DeliveryAddress" => "Адрес",
+                        "Date" => "Дата",
+                        "TotalPrice" => "Сумма, ₽",
+                        "Username" => "Автор",
+                        "ProductName" => "Товар",
+                        "Body" => "Отзыв",
+                        "Rate" => "Оценка",
+                        _ => "№"
+                    },
+                    MaxWidth = 240,
+                    Binding = new Binding(property.Name)
+                    {
+                        ConverterCulture = System.Globalization.CultureInfo.GetCultureInfo("ru-RU"),
+                        StringFormat = property.Name switch
+                        {
+                            "AvgRating" => "{0:F1}",
+                            "Price" or "TotalPrice" => "{0:N2}",
+                            "Date" => "{0:dd.MM.yyyy}",
+                            _ => null
+                        }
+                    },
                     IsReadOnly = true
                 });
             }

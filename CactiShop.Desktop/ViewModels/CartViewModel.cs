@@ -21,8 +21,13 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
     private bool _isLoaded;
 
     public decimal Total => Items.Sum(line => line.Total);
+    public bool IsDirect { get; private set; }
+    public string Heading => IsDirect ? "Быстрая покупка" : "Корзина";
+    public bool CanDeliver => DeliveryPolicy.AllowsDelivery(Total);
+    public string DeliveryHint => CanDeliver ? "Можно выбрать доставку или самовывоз" :
+        $"Доставка доступна при сумме больше {DeliveryPolicy.Threshold} ₽";
     public bool HasItems => Items.Count > 0;
-    public bool IsEmpty => _isLoaded && !HasItems;
+    public bool IsEmpty => _isLoaded && !HasItems && StatusMessage is null;
     public bool HasOrderPoints => OrderPoints.Count > 0;
 
     public override Task OnNavigatedToAsync(object? parameter) => RunAsync(async () =>
@@ -31,19 +36,24 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
 
         var points = orders.GetOrderPointsAsync();
         var products = catalog.GetCatalogAsync(new ProductQuery());
-        var quantities = cart.GetQuantitiesAsync();
-        await Task.WhenAll(points, products, quantities);
+        IsDirect = parameter is int;
+        OnPropertyChanged(nameof(IsDirect));
+        OnPropertyChanged(nameof(Heading));
+        var savedQuantities = parameter is int id
+            ? new Dictionary<int, int> { [id] = 1 }
+            : await cart.GetQuantitiesAsync();
+        await Task.WhenAll(points, products);
 
         var availablePoints = await points;
         var previousPoint = SelectedOrderPoint?.Id;
         OrderPoints.Clear();
         foreach (var point in availablePoints) OrderPoints.Add(point);
         SelectedOrderPoint = OrderPoints.FirstOrDefault(point => point.Id == previousPoint) ?? OrderPoints.FirstOrDefault();
-        if (!HasOrderPoints) UseDelivery = true;
+        StatusMessage = null;
         OnPropertyChanged(nameof(HasOrderPoints));
 
         Items.Clear();
-        var savedQuantities = await quantities;
+
         foreach (var product in await products)
             if (savedQuantities.TryGetValue(product.Id, out var quantity) && quantity > 0)
                 Items.Add(new CartLine(product.Id, product.Name, product.Price, quantity, product.StockQuantity));
@@ -55,8 +65,8 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
     private bool CanEdit() => session.IsLoggedIn && !IsBusy && HasItems;
     private bool CanOpenProduct(CartLine? line) => CanEdit() && line is not null && Items.Contains(line);
     private bool CanIncrease(CartLine? line) => CanOpenProduct(line) && line!.Quantity < Math.Min(99, line.StockQuantity);
-    private bool CanCheckout() => CanEdit() && (UseDelivery
-        ? !string.IsNullOrWhiteSpace(DeliveryAddress)
+    private bool CanCheckout() => CanEdit() && Items.All(i => i.Quantity <= i.StockQuantity) && (UseDelivery
+        ? CanDeliver && !string.IsNullOrWhiteSpace(DeliveryAddress)
         : SelectedOrderPoint is not null);
 
     [RelayCommand(CanExecute = nameof(CanOpenProduct))]
@@ -74,9 +84,14 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
         ? SetQuantityAsync(line!, line!.Quantity - 1)
         : Task.CompletedTask;
 
+    [RelayCommand(CanExecute = nameof(CanOpenProduct))]
+    private Task RemoveAsync(CartLine? line) => CanOpenProduct(line)
+        ? SetQuantityAsync(line!, 0)
+        : Task.CompletedTask;
+
     private Task SetQuantityAsync(CartLine line, int quantity) => RunAsync(async () =>
     {
-        await cart.SetProductQuantity(line.ProductId, quantity);
+        if (!IsDirect) await cart.SetProductQuantity(line.ProductId, quantity);
         if (quantity == 0) Items.Remove(line);
         else Items[Items.IndexOf(line)] = line with { Quantity = quantity };
         StatusMessage = null;
@@ -88,7 +103,7 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
     {
         var request = new CreateOrderDto(UseDelivery ? null : SelectedOrderPoint?.Id,
             UseDelivery ? DeliveryAddress.Trim() : null,
-            Items.Select(line => new CreateOrderProductsDto(line.ProductId, line.Quantity)).ToArray());
+            Items.Select(line => new CreateOrderProductsDto(line.ProductId, line.Quantity)).ToArray(), IsDirect);
         var orderId = await orders.CreateOrderAsync(request);
         Items.Clear();
         DeliveryAddress = string.Empty;
@@ -101,7 +116,7 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
     {
         foreach (var line in Items.ToArray())
         {
-            await cart.SetProductQuantity(line.ProductId, 0);
+            if (!IsDirect) await cart.SetProductQuantity(line.ProductId, 0);
             Items.Remove(line);
             RefreshCart();
         }
@@ -122,6 +137,10 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
 
     private void RefreshCart()
     {
+        if (!CanDeliver) UseDelivery = false;
+        else if (!HasOrderPoints) UseDelivery = true;
+        OnPropertyChanged(nameof(CanDeliver));
+        OnPropertyChanged(nameof(DeliveryHint));
         OnPropertyChanged(nameof(Total));
         OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(IsEmpty));
@@ -132,6 +151,7 @@ public partial class CartViewModel(ICatalogService catalog, ICartService cart, I
     {
         OpenProductCommand.NotifyCanExecuteChanged();
         IncreaseCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
         DecreaseCommand.NotifyCanExecuteChanged();
         ClearCommand.NotifyCanExecuteChanged();
         CheckoutCommand.NotifyCanExecuteChanged();

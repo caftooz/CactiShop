@@ -1,5 +1,4 @@
-﻿using System.Net.Http;
-using CactiShop.Contracts;
+﻿using CactiShop.Contracts;
 using CactiShop.Contracts.OrderPoints;
 using CactiShop.Contracts.Orders;
 using CactiShop.Desktop.Models;
@@ -18,9 +17,6 @@ public sealed class OrderService(ApiClient apiClient) : IOrderService
 
     public async Task<IReadOnlyList<OrderPointDto>> GetOrderPointsAsync(CancellationToken ct = default) =>
         await apiClient.GetAsync<List<OrderPointDto>>(ApiRoutes.Orders.GetOrderPoints, ct);
-
-    public Task ChangeOrderStatusAsync(int orderId, CancellationToken ct = default) =>
-        apiClient.SendAsync(HttpMethod.Patch, ApiRoutes.Orders.OrderById(orderId), ct: ct);
 
     public Task<int> CreateOrderAsync(CreateOrderDto dto, CancellationToken ct = default) =>
         apiClient.PostAsync<int>(ApiRoutes.Orders.CreateOrder, dto, ct);

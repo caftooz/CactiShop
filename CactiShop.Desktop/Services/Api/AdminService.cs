@@ -58,14 +58,12 @@ public sealed class AdminService(ApiClient apiClient) : IAdminService
         await apiClient.SendAsync(HttpMethod.Put, ApiRoutes.Admin.UpdateOrder, dto, ct);
     }
 
-    public async Task DeleteOrderAsync(int orderId, CancellationToken ct = default)
-    {
-        await apiClient.SendAsync(HttpMethod.Delete, ApiRoutes.Admin.DeleteOrder + $"?orderId={orderId}", ct: ct);
-    }
-
     public async Task UpdateOrderPointAsync(OrderPointDto orderPoint, CancellationToken ct = default)
     {
-        await apiClient.SendAsync(HttpMethod.Put, ApiRoutes.Admin.UpdateOrderPoint, orderPoint, ct);
+        if (orderPoint.Id == 0)
+            await apiClient.SendAsync(HttpMethod.Post, ApiRoutes.Admin.UpdateOrderPoint, new CreateOrderPointDto(orderPoint.Address), ct);
+        else
+            await apiClient.SendAsync(HttpMethod.Put, ApiRoutes.Admin.UpdateOrderPoint, orderPoint, ct);
     }
 
     public async Task DeleteOrderPointAsync(int orderPointId, CancellationToken ct = default)

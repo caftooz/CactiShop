@@ -11,6 +11,7 @@ public abstract partial class ProductActionsViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasInCart))]
+    [NotifyPropertyChangedFor(nameof(CanAdd))]
     private int _quantity;
 
     public bool HasInCart => Quantity > 0;
@@ -28,20 +29,26 @@ public abstract partial class ProductActionsViewModel(
         return true;
     }
 
-    private bool RequireLogin()
+    protected ISessionService Session => session;
+    protected bool RequireLogin()
     {
         if (session.IsLoggedIn) return true;
-        dialogs.ShowInfo("Чтобы изменить корзину или избранное, войдите в аккаунт.");
+        dialogs.ShowInfo("Для этого действия войдите в аккаунт.");
         return false;
     }
 
     [RelayCommand]
-    private void ToggleFavorite()
+    private Task ToggleFavoriteAsync() => RunAsync(async () =>
     {
         if (!RequireLogin()) return;
-        favorites.Toggle(ProductId);
+        await favorites.ToggleAsync(ProductId);
         OnPropertyChanged(nameof(FavoriteIcon));
-    }
+    });
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAdd))]
+    private int _stock;
+    public bool CanAdd => Quantity < Math.Min(Stock, 99);
 
     [RelayCommand]
     private Task IncreaseQuantityAsync() => ChangeQuantityAsync(1);
@@ -53,6 +60,7 @@ public abstract partial class ProductActionsViewModel(
     {
         if (!RequireLogin() || IsBusy) return;
         var quantity = Quantity + delta;
+        if (delta > 0 && !CanAdd) return;
         if (quantity is < 0 or > 99) return;
         await RunAsync(async () =>
         {

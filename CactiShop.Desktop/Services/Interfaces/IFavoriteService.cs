@@ -4,6 +4,7 @@ public interface IFavoriteService
 {
     IReadOnlyCollection<int> GetIds();
     bool Contains(int productId);
-    void Toggle(int productId);
-    void Remove(int productId);
+    Task RefreshAsync();
+    Task ToggleAsync(int productId);
+    Task RemoveAsync(int productId);
 }

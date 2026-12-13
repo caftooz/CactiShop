@@ -4,6 +4,11 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Style="{StaticResource ShopPage}">
             <TextBlock Text="Мои заказы" Style="{StaticResource ShopPageTitle}" />
+            <ComboBox HorizontalAlignment="Left" MinWidth="210" Margin="0,0,0,12"
+                      SelectedIndex="{Binding SortIndex}" AutomationProperties.Name="Порядок заказов">
+                <ComboBoxItem Content="Сначала новые" />
+                <ComboBoxItem Content="Сначала старые" />
+            </ComboBox>
             <ProgressBar Height="3" Margin="0,0,0,12" IsIndeterminate="True"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap"

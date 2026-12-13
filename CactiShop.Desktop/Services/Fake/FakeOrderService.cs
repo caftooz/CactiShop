@@ -20,7 +20,7 @@ public sealed class FakeOrderService(FakeCatalogService catalog, FakeCartService
         lock (_sync)
         {
             IEnumerable<Order> result = _orders.Where(order => _owners[order.Id] == Login);
-            if (byDescending.HasValue) result = byDescending.Value ? result.OrderByDescending(x => x.Date) : result.OrderBy(x => x.Date);
+            if (byDescending.HasValue) result = byDescending.Value ? result.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id) : result.OrderBy(x => x.Date).ThenBy(x => x.Id);
             return Task.FromResult<IReadOnlyList<Order>>(result.ToList());
         }
     }
@@ -29,19 +29,6 @@ public sealed class FakeOrderService(FakeCatalogService catalog, FakeCartService
     {
         ct.ThrowIfCancellationRequested();
         lock (_sync) return Task.FromResult<IReadOnlyList<OrderPointDto>>(_points.ToList());
-    }
-
-    public Task ChangeOrderStatusAsync(int orderId, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        lock (_sync)
-        {
-            var index = _orders.FindIndex(order => order.Id == orderId);
-            if (index < 0) throw new KeyNotFoundException("Заказ не найден.");
-            var order = _orders[index];
-            _orders[index] = order with { Status = order.Status == "Создан" ? "Собирается" : "Создан" };
-        }
-        return Task.CompletedTask;
     }
 
     public async Task<int> CreateOrderAsync(CreateOrderDto dto, CancellationToken ct = default)
@@ -58,12 +45,14 @@ public sealed class FakeOrderService(FakeCatalogService catalog, FakeCartService
         var fetched = await Task.WhenAll(grouped.Select(g => catalog.GetProductAsync(g.ProductId, ct)));
         var products = grouped.Select((g, index) => (Product: fetched[index], g.Quantity)).ToList();
         var total = products.Sum(p => p.Product.Price * p.Quantity);
+        if (!dto.OrderPointId.HasValue && !DeliveryPolicy.AllowsDelivery(total))
+            throw new InvalidOperationException("Выберите пункт выдачи.");
         lock (_sync)
         {
             var point = dto.OrderPointId is int pointId ? _points.FirstOrDefault(x => x.Id == pointId) : null;
             if (dto.OrderPointId.HasValue && point is null) throw new ArgumentException("Пункт выдачи не найден.", nameof(dto));
             catalog.Reserve(grouped);
-            cart.RemoveOrdered(login, grouped.Select(item => item.ProductId));
+            if (!dto.BuyNow) cart.RemoveOrdered(login, grouped.Select(item => item.ProductId));
             var order = new Order(_nextId++, "Создан", point?.Address, dto.DeliveryAddress, DateOnly.FromDateTime(DateTime.Today), total,
                 products.Select(p => new OrderProduct(p.Product.Name, p.Product.Price, p.Quantity)).ToList());
             _owners.Add(order.Id, login);
@@ -82,14 +71,15 @@ public sealed class FakeOrderService(FakeCatalogService catalog, FakeCartService
             _orders[index] = updated;
         }
     }
-    internal void DeleteOrder(int id)
-    {
-        lock (_sync) if (_orders.RemoveAll(x => x.Id == id) == 0) throw new KeyNotFoundException("Заказ не найден.");
-    }
     internal void UpdatePoint(OrderPointDto point)
     {
         lock (_sync)
         {
+            if (point.Id == 0)
+            {
+                _points.Add(point with { Id = _points.Select(p => p.Id).DefaultIfEmpty().Max() + 1 });
+                return;
+            }
             var index = _points.FindIndex(x => x.Id == point.Id);
             if (index < 0) throw new KeyNotFoundException("Пункт выдачи не найден.");
             _points[index] = point with { Address = point.Address.Trim() };

@@ -1,4 +1,5 @@
 ﻿using System.Windows.Media;
+using CactiShop.Contracts.Catalog;
 using CactiShop.Desktop.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -27,6 +28,13 @@ public partial class ProductDetailsViewModel(
         if (model is not null)
         {
             ProductId = model.Id;
+            Stock = model.StockQuantity;
+            Available = Stock > 0 && model.IsActive;
+            Reviews = model.Reviews ?? [];
+            var mine = Reviews.FirstOrDefault(r => r.Username == Session.CurrentUser?.Login);
+            Draft = mine?.Body ?? "";
+            Rating = mine?.Rate ?? 5;
+            Availability = $"{(Stock > 0 ? $"В наличии: {Stock}" : "Нет в наличии")}  ·  В упаковке: {model.UnitsPerPack} шт.";
             Name = model.Name;
             CategoryName = model.CategoryName;
             PriceText = $"{model.Price:0.00} ₽";
@@ -57,6 +65,30 @@ public partial class ProductDetailsViewModel(
 
     [ObservableProperty]
     private ImageSource? _image;
+
+    [ObservableProperty] private bool _available;
+    public bool SignedIn => Session.IsLoggedIn;
+    public int[] Ratings { get; } = [5, 4, 3, 2, 1];
+    [ObservableProperty] private int _rating = 5;
+    [ObservableProperty] private string _draft = "";
+    [ObservableProperty] private string _availability = "";
+    [ObservableProperty] private IReadOnlyList<ProductReviewListDto> _reviews = [];
+
+    [RelayCommand]
+    private Task BuyNowAsync() => RequireLogin() && Stock > 0
+        ? _navigationService.NavigateToAsync<CartViewModel>(ProductId)
+        : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task SaveReviewAsync()
+    {
+        await RunAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(Draft)) throw new ArgumentException("Введите текст отзыва.");
+            await _catalogService.SaveReviewAsync(ProductId, new ReviewRequest(Rating, Draft.Trim()));
+        });
+        if (!HasError) await OnNavigatedToAsync(ProductId);
+    }
 
     [RelayCommand]
     private Task GoBackAsync() => _navigationService.GoBackAsync();
