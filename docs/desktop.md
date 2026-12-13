@@ -19,14 +19,14 @@
 > Пример:
 > ```cs
 > public partial class ProductDetailsViewModel(
->    ICatalogService _catalogService, 
+>    ICatalogService _catalogService,
 >    INavigationService _navigationService
 >    ) : PageViewModel
 > {...}
 > ```
 > Для обращения к сервисам использовать метод родительского класса RunAsync.
 > Для того что бы сделать поле доступным во View необходимо указать ==[ObservableProperty]== перед этим полем, при этом публичное свойство будет генерироваться автоматически после сохранения.
-> 
+>
 > Пример:
 > ```cs
 >[ObservableProperty]
@@ -36,11 +36,11 @@
 >{
 >    if (parameter is not int id)
 >        throw new ArgumentException("Карточке товара нужен id товара.");
->        
+>
 >    Product = await _catalogService.GetProductAsync(id);
 >});
 > ```
-> 
+>
 > Что бы использовать команды необходимо перед методом указать ==[RelayCommand]==.
 >
 >Пример:

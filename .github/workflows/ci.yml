@@ -24,6 +24,7 @@ jobs:
         if: github.event.pull_request.user.login != 'dependabot[bot]'
       - run: dotnet publish CactiShop.Desktop -c Release --no-build -o dist/Desktop
       - run: dotnet publish CactiShop.Api -c Release --no-build -o dist/Api
+      - run: Copy-Item docs/START.md dist/START.md
       - uses: actions/upload-artifact@v4
         with:
           name: CactiShop-Windows
