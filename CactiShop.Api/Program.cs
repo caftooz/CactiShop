@@ -60,6 +60,13 @@ if (app.Environment.IsDevelopment())
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
+    if (app.Configuration.GetValue<bool>("Database:RecreateOnStartup"))
+    {
+        app.Logger.LogWarning("Database:RecreateOnStartup включён. База {Database} будет удалена и создана заново.",
+            db.Database.GetDbConnection().Database);
+        await db.Database.EnsureDeletedAsync();
+    }
+
     await db.Database.MigrateAsync();
 }
 

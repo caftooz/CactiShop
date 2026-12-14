@@ -16,7 +16,7 @@ if "Database=shop_ci;" not in connection or not connection.startswith("Host=127.
 
 env = dict(os.environ, ASPNETCORE_ENVIRONMENT="Development",
            ASPNETCORE_URLS=BASE.rstrip("/"), Jwt__Key=secrets.token_hex(32),
-           Logging__LogLevel__Default="Warning")
+           Database__RecreateOnStartup="false", Logging__LogLevel__Default="Warning")
 for initial in (True, False):
     process = subprocess.Popen(["dotnet", "bin/Release/net10.0/CactiShop.Api.dll"],
                                cwd=api_dir, env=env)
