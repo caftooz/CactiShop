@@ -25,7 +25,7 @@ jobs:
       - run: dotnet publish CactiShop.Desktop -c Release --no-build -o dist/Desktop
       - run: dotnet publish CactiShop.Api -c Release --no-build -o dist/Api
       - run: Copy-Item docs/START.md dist/START.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: CactiShop-Windows
           path: dist/
